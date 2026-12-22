@@ -2,6 +2,20 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.0-beta.2 — 2026-12-22
+
+> 测试版：npm `beta` dist-tag；修复远程模式顶部状态条。
+
+### 中文
+
+- 修复远程工作区已展开右侧边栏（文件/指南等会话面板）时顶部状态条被隐藏、无法从顶部退出的问题。右侧边栏展开时状态条自动左移避开该列，仍可查看连接状态并点击「退出」。
+- 状态条显式恢复指针事件，避免在点击穿透的 `shell.overlay` 层里按钮不可点击。
+
+### English
+
+- Fix the Remote status strip disappearing, and leaving no top Exit control, when the DSH 0.3 right sidebar (files/guide session panel) is expanded. The strip now shifts left of the sidebar column and keeps its status, connection details and Exit action reachable.
+- Explicitly restore pointer events on the strip so its buttons remain clickable inside the click-through `shell.overlay` layer.
+
 ## 0.3.0-beta.1 — 2026-12-22
 
 > 测试版：npm `beta` dist-tag；需要 DSH `0.3.0-rc.4` 或更高的 0.3 预发布/正式版。与 0.2.x 插件不互通，两端需同时升级。

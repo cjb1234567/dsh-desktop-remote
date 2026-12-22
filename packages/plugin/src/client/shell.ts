@@ -12,10 +12,12 @@ export function installStyle(clientModuleId: string): () => void {
     'html.dshDesktopRemoteBrowserUnavailable [data-sidebar-right-guide-entry="browser"]{display:none!important}',
     'html.dshDesktopRemoteTargetActive button[aria-label="添加工作区"],html.dshDesktopRemoteTargetActive button[aria-label="Add workspace"]{display:none!important}',
     '[data-dsh-desktop-remote-hidden-action]{display:none!important}',
-    // The 0.1.6 right sidebar occupies the same shell header area as the
-    // remote status strip. Hide the strip while that sidebar is expanded;
-    // the sidebar itself remains the active context for terminal/files.
-    ':has([data-sidebar-right-open]) .dshDesktopRemoteSessionHeader{display:none!important}',
+    // Keep the remote status strip and its Exit control visible while the
+    // right sidebar is expanded. DSH 0.3 lays that sidebar out as its own
+    // column; the header component measures the column and moves the strip
+    // left of it, rather than removing the only global Remote exit above the
+    // conversation.
+    '.dshDesktopRemoteSessionHeader{pointer-events:auto}',
     // TerminalRecovery renders a retry action in the conversation header.
     // A failed remote terminal is reported when its tab is opened/closed;
     // keeping this background recovery action out of the top-left header

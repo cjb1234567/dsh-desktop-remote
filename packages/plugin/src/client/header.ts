@@ -18,6 +18,7 @@ export function createRemoteSessionHeaderAction(React: ClientReact) {
     const [busy, setBusy] = React.useState(false)
     const [routeOpen, setRouteOpen] = React.useState(false)
     const [hostReference, setHostReference] = React.useState<{ label: string; platform: string; deviceId: string; invocation: string } | undefined>(undefined)
+    const [rightSidebarWidth, setRightSidebarWidth] = React.useState<number | undefined>(undefined)
     React.useEffect(() => {
       const onReference = (event: Event): void => {
         const detail = (event as CustomEvent).detail
@@ -72,6 +73,37 @@ export function createRemoteSessionHeaderAction(React: ClientReact) {
       document.addEventListener('keydown', closeOnEscape)
       return () => document.removeEventListener('keydown', closeOnEscape)
     }, [routeOpen])
+
+    // DSH 0.3 renders an expanded right sidebar as its own column. Keep the
+    // Remote status strip above the conversation but move it left of that
+    // column so the panel and the Windows caption controls do not cover the
+    // status or its Exit control. Narrow/fullscreen sidebars leave the strip
+    // on its normal top-right seat instead of pushing it off-screen.
+    React.useEffect(() => {
+      if (status?.mode !== 'remote') return undefined
+      const measure = (): void => {
+        const panel = document.querySelector<HTMLElement>('[data-sidebar-right-open]')
+        if (panel === null) {
+          setRightSidebarWidth(undefined)
+          return
+        }
+        const width = Math.ceil(panel.getBoundingClientRect().width)
+        setRightSidebarWidth(width > 0 && window.innerWidth - width >= 420 ? width : undefined)
+      }
+      measure()
+      const observer = new MutationObserver(measure)
+      observer.observe(document.body, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-sidebar-right-open', 'style'],
+      })
+      window.addEventListener('resize', measure)
+      return () => {
+        observer.disconnect()
+        window.removeEventListener('resize', measure)
+        setRightSidebarWidth(undefined)
+      }
+    }, [status?.mode])
 
     const renderHostReference = (): unknown => hostReference === undefined ? null : React.createElement('aside', { className: 'dshDesktopRemoteHostReferencePanel', role: 'dialog', 'aria-label': 'Remote Host' },
       React.createElement('header', null,
@@ -142,7 +174,13 @@ export function createRemoteSessionHeaderAction(React: ClientReact) {
     const fact = (label: string, value: string, mono = false): unknown => React.createElement('div', null,
       React.createElement('dt', null, label),
       React.createElement('dd', { className: mono ? 'isMono' : undefined, title: mono ? value : undefined }, value))
-    return React.createElement('div', { className: 'dshDesktopRemoteSessionHeader', role: 'status' },
+    const headerStyle = rightSidebarWidth === undefined
+      ? undefined
+      : {
+          right: `${rightSidebarWidth + 24}px`,
+          maxWidth: `max(260px, calc(100vw - ${rightSidebarWidth + 320}px))`,
+        }
+    return React.createElement('div', { className: 'dshDesktopRemoteSessionHeader', role: 'status', style: headerStyle },
       React.createElement('svg', {
         viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7,
         strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,

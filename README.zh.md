@@ -28,7 +28,7 @@ DSH Desktop Remote（`dsh-desktop-remote`）通过可信局域网和官方 Typer
 
 ## 发布渠道
 
-`0.2.1` 是当前 **`latest`** 正式版，新增 CodeX 与 ACP Agent 工作区。两端安装不带版本号的包名（或 GitHub tag `v0.2.1`），并保持版本一致。npm 的 **`beta`** tag 用于测试预发布版本。
+`0.2.2` 是当前 **`latest`** 正式版，新增 CodeX 与 ACP Agent 工作区。两端安装不带版本号的包名（或 GitHub tag `v0.2.2`），并保持版本一致。npm 的 **`beta`** tag 用于测试预发布版本。
 
 ## 核心能力
 

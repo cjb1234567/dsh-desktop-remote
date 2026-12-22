@@ -2,6 +2,12 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.2.2 — 2026-12-22
+
+正式版：npm `latest`。内容与 `0.2.2-beta.1` 相同，面向 DSH `0.2.x`；不包含 0.3 线的兼容改动。
+
+Stable: npm `latest`. Same content as `0.2.2-beta.1`, for DSH `0.2.x`; it does not include the 0.3-line compatibility changes.
+
 ## 0.2.2-beta.1 — 2026-12-11
 
 > 测试版：npm `beta` dist-tag；`latest` 仍为 `0.2.1`。

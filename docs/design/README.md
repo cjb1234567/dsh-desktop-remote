@@ -7,6 +7,7 @@ DSH Desktop Remote 在电脑之间提供完整原生远程 DSH UI 与 Host 工�
 | 文档 | 内容 |
 | --- | --- |
 | [产品定位](<PRODUCT.md>) | 用户目标、能力和边界 |
+| [开发初衷](<rationale.md>) | 一段话：为什么只做连接，网络交给用户自己的 VPN／隧道 |
 | [界面设计](<DESIGN.md>) | 电脑入口、连接设置、原生 UI 与状态 |
 | [插件产品设计](<plugin/product-design.md>) | Host 与本机 Remote 用户路径 |
 | [插件功能设计](<plugin/functional-design.md>) | 装配、LAN、业务桥、工具与恢复 |

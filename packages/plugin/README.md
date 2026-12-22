@@ -10,8 +10,6 @@ Open another computer's native DeepSeek Harness interface and working environmen
 
 Connect to a Host's IP address and listening port without a relay service, account login or P2P/WebRTC negotiation. The plugin keeps the connection path simple; you choose and configure the trusted network that makes the address reachable, such as an existing LAN or a separately managed private network/VPN. It does not set up routes, traverse NAT or select a network channel for you. Fewer intermediaries reduce external dependencies; actual stability still depends on the computers and network. Never expose the listener directly to the public Internet.
 
-This layering is intentional: the plugin owns the application path and the connection itself, while you own how the network reaches the Host. Replacing a VPN, tunnel or port-mapping setup does not require a plugin update, and upgrading the plugin does not force you to change your network first.
-
 Account-free does not mean authentication-free: shared-token checks, Noise IK and native Host permissions still apply. Initial HTTP contact is not encrypted by Noise.
 
 ### Install and connect
@@ -83,8 +81,6 @@ Native Harness workspace/session authority, endpoint allowlists and permissions 
 ### IP + 端口直连
 
 直接连接 Host 的 IP 地址与监听端口，不经过中继服务，不需要账号登录，也不进行 P2P/WebRTC 协商。插件保持连接路径简单；你可以按电脑和网络环境选择并配置可信通道，例如已有局域网或自行管理的专网/VPN，让 Host 地址可达。插件不代为设置路由、穿透 NAT 或选择网络通道。减少中间环节意味着更少外部依赖，实际稳定性仍取决于两端电脑和网络；不要将监听端口直接暴露到公网。
-
-这种分层是刻意的：应用路径与连接本身由插件负责，网络如何到达 Host 由你负责。替换 VPN、隧道或端口映射不需要更新插件，升级插件也不会要求你先更换网络方案。
 
 无需账号登录不等于无需认证：共享 token 校验、Noise IK 与 Host 原生权限仍然生效，初始 HTTP 交换不受 Noise 加密保护。
 

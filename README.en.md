@@ -8,7 +8,7 @@ DSH Desktop Remote (`dsh-desktop-remote`) connects two computers over a trusted 
 
 ## Why this plugin exists
 
-We tried a lot of remote plugins for DSH: the feature-complete ones were unreliable over the network, and the ones that connected reliably were missing parts of the workflow. Most of them also build the network into the app — relay services, accounts, hole punching — so when the network changes, the whole remote setup breaks. So this plugin only handles the connection: it listens on a port you pick and connects to an IP address you can already reach, and you get the two computers talking with your own VPN, tunnel or port forwarding.
+I wanted to keep working on DSH from another computer, so I tried a few remote plugins. Some had all the features, but the connection kept dropping and any network change meant starting over. Others connected fine, until I wanted the terminal or had to approve a tool call. I think the trouble is that they try to own the network as well — relay, accounts, hole punching — so when the network shifts, nothing works. This plugin only does the connection: it listens on a port and dials an IP that already works, and getting the two machines to reach each other is left to the VPN or tunnel you already use.
 
 ## IP + port, without intermediaries
 

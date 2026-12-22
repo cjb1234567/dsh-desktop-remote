@@ -128,6 +128,11 @@ export interface HostConnectionHandle {
   requestRejection?(request: { headers: Record<string, string | string[] | undefined> }): number | undefined
   /** DSH 0.2.2+ admission entry used only to detect the modern Web route. */
   admit?(request: { headers: Record<string, string | string[] | undefined>; url?: URL; method?: string }): unknown
+  /** DSH 0.3+ creates a caller-owned Peer without importing a host-private module. */
+  createPeer?(options: {
+    readonly principal: { readonly kind: 'owner' }
+    readonly interactions?: 'answer' | 'none'
+  }): { dispose?: () => unknown } | undefined
   rpc: HostConnectionRpc
 }
 

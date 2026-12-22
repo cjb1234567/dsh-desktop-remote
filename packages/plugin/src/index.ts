@@ -97,8 +97,13 @@ interface LoaderLike {
 /** How often a paused/suspended plugin re-checks upstream Gateway ownership. */
 const UPSTREAM_CONFLICT_POLL_MS = 1_500
 
-/** Upstream assemblies that own the same Harness Gateway when active. */
+/**
+ * Upstream assemblies that own the same Harness Gateway when active. 0.6.x
+ * renamed its services to dsHarnessRemote/dsHarnessRemoteClient; keep the old
+ * names for older installs and detect both without touching the other plugin.
+ */
 const UPSTREAM_REMOTE_NAMES = ['ds-harness-remote', 'dsh-remote'] as const
+const UPSTREAM_REMOTE_SERVICES = ['dshRemote', 'dshRemoteClient', 'dsHarnessRemote', 'dsHarnessRemoteClient'] as const
 
 /** Active Cordis fiber states: PENDING, LOADING and ACTIVE. */
 const LIVE_FIBER_MAX_STATE = 2
@@ -227,13 +232,24 @@ async function activate(
   const localTypertGateway = hostGateway.local()
   // Only the authenticated ConnectionController callback creates these owner
   // peers. Never share a browser Peer or accept a principal from the tunnel.
+  // Prefer the public connection helper (0.3+), which returns a Peer tied to
+  // the running Host's implementation. The bundled constructor remains as a
+  // fallback for TUI profiles without a browser `connection` service.
   const connectionExports = DshConnection as Record<string, unknown>
   const PeerConstructor = (typeof connectionExports.Peer === 'function'
     ? connectionExports.Peer
     : connectionExports.OperatorPeer) as (new (ctx: Context, options?: unknown) => { dispose(): unknown }) | undefined
-  if (typeof PeerConstructor === 'function') {
+  let createOwnerPeer: (() => { dispose?: () => unknown } | undefined) | undefined
+  if (typeof connection?.createPeer === 'function') {
+    createOwnerPeer = () => connection.createPeer!({ principal: { kind: 'owner' as const }, interactions: 'none' })
+  } else if (typeof PeerConstructor === 'function') {
+    createOwnerPeer = () => new PeerConstructor!(ctx, { principal: { kind: 'owner' } })
+  }
+  if (createOwnerPeer !== undefined) {
+    const makePeer = createOwnerPeer
     localTypertGateway.createPeer = () => {
-      const peer = new PeerConstructor(ctx, { principal: { kind: 'owner' } })
+      const peer = makePeer()
+      if (peer === undefined) throw new Error('The Host Connection could not create an owner Peer.')
       return {
         ...hostGateway.local(peer),
         dispose: async () => {
@@ -420,7 +436,7 @@ async function activate(
   }
   // A running upstream plugin publishes one of these services. The Loader
   // monitor below also covers an upstream that is still starting.
-  for (const service of ['dshRemote', 'dshRemoteClient']) {
+  for (const service of UPSTREAM_REMOTE_SERVICES) {
     ctx.inject([service], suspendForUpstream)
   }
   ctx.effect(() => {
@@ -475,7 +491,7 @@ async function activateSuspended(
 
 /** Whether another Remote plugin currently owns the shared Harness Gateway. */
 function upstreamRemoteActive(ctx: Context): boolean {
-  if (ctx.get('dshRemote', false) !== undefined || ctx.get('dshRemoteClient', false) !== undefined) return true
+  if (UPSTREAM_REMOTE_SERVICES.some(service => ctx.get(service, false) !== undefined)) return true
   const loader = ctx.get('loader', false) as LoaderLike | undefined
   if (typeof loader?.entries !== 'function') return false
   for (const entry of loader.entries()) {

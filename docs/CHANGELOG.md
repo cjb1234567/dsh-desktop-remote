@@ -2,6 +2,22 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.0-beta.3 — 2026-12-22
+
+> 测试版：npm `beta` dist-tag；修复 `0.3.0-beta.2` npm 安装在冷启动时没有远程状态条、Remote DSH 按钮变灰的问题。
+
+### 中文
+
+- 修复 npm 安装版的 Host 入口在 DSH 冷启动时加载失败的问题：将运行时使用的第一方 DSH 连接库打进发布包，不再依赖真实 profile 中并不存在的可选 peer；同时把 `webServer` 注入随 npm 包发布的 bundle patch，确保控制/状态路由注册成功。修复后重启 DSH 即可显示顶部远程状态条并从顶部退出，Remote DSH 按钮也可用。
+- 优先使用 `connection.createPeer` 创建当前 Host 的 owner peer，并保留 TUI 无浏览器连接时的后备构造。
+- 与 `ds-harness-remote@0.6.12` 共存时继续自动让路，并识别其新的 `dsHarnessRemote` / `dsHarnessRemoteClient` 服务名；不改动对方插件，对方运行期间本插件只提供冲突提示，对方停止后自动恢复。
+
+### English
+
+- Fix the npm-installed Host entry failing to load on a fresh DSH start: bundle the first-party DSH connection library used at runtime instead of relying on an optional peer absent from the real profile, and ship the `webServer` inject in the npm package's bundle patch so the control/status route registers. After restarting DSH, the top Remote status strip and Exit action are available and the Remote DSH button works.
+- Prefer `connection.createPeer` to create an owner peer for the running Host, keeping the bundled fallback for TUI profiles without a browser connection.
+- Keep yielding when `ds-harness-remote@0.6.12` is active, recognizing its new `dsHarnessRemote` / `dsHarnessRemoteClient` service names. The other plugin is never modified; while it runs this plugin only shows a conflict notice and resumes automatically when it stops.
+
 ## 0.3.0-beta.2 — 2026-12-22
 
 > 测试版：npm `beta` dist-tag；修复远程模式顶部状态条。

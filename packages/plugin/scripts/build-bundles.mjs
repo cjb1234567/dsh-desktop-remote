@@ -59,9 +59,15 @@ await buildBundle({
   format: 'esm',
   sourcemap: true,
   outfile: join(root, 'dist/index.js'),
-  // Inline werift so Desktop's generation validator never walks its `buffer`
-  // dependency (Node resolves that name to a builtin id rather than a path).
-  external: ['@deepseek-ai/*', '@roamhq/wrtc', 'qrcode', 'ws'],
+  // The installed profile only carries the plugin's regular dependencies;
+  // DSH's optional peers are not guaranteed to exist on disk. Keep the first-party
+  // runtime package (and its transitive DSH imports) self-contained instead of
+  // leaving a bare import that makes the Host entry fail to load on a fresh
+  // Desktop start. schemastery is a regular dependency above, so it may stay
+  // external just like qrcode/ws. Inline werift so Desktop's generation
+  // validator never walks its `buffer` dependency (Node resolves that name to a
+  // builtin id rather than a path).
+  external: ['@deepseek-ai/schemastery', '@roamhq/wrtc', 'qrcode', 'ws'],
   // Inlined CommonJS dependencies require Node builtins lazily. A lexical
   // require keeps esbuild's __require working in pure ESM without a global shim.
   banner: {

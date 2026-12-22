@@ -204,6 +204,45 @@ describe('Cordis plugin lifecycle', () => {
     } finally { await fiber.dispose(); await ctx.fiber.dispose() }
   })
 
+  it('yields to the services published by ds-harness-remote 0.6', async () => {
+    await runScenarios(['dsHarnessRemote', 'dsHarnessRemoteClient'].map(service => ({
+      name: service,
+      run: async () => {
+        const dshHome = await mkdtemp(join(tmpdir(), `dsh-desktop-remote-${service}-`))
+        directories.push(dshHome)
+        vi.stubEnv('DSH_HOME', dshHome)
+        const ctx = new Context()
+        const upstream = { close: vi.fn() }
+        const disposeUpstream = ctx.provide(service as never, upstream as never) as () => void
+        ctx.provide('settings', settings({}))
+        const gateway = typertGateway()
+        const nativeInvoke = (gateway as { invoke: unknown }).invoke
+        ctx.provide('typertGateway', gateway)
+        let handler!: ControlRouteHandler
+        ctx.provide('connection', { rpc: { handle: (_channel: string, value: ControlRouteHandler) => {
+          handler = value
+          return async () => undefined
+        } } } as never)
+        const fiber = await ctx.plugin(remotePlugin, { ...disabledAgentDomains, deviceName: 'suspended host' })
+        try {
+          await vi.waitFor(() => expect(handler).toBeDefined())
+          await expect(handler('status', {}, new AbortController().signal)).resolves.toMatchObject({
+            ok: true,
+            value: { mode: 'local', available: false, statusNotice: 'UPSTREAM_CONFLICT' },
+          })
+          expect(ctx.get('dshDesktopRemote', false)).toBeUndefined()
+          expect(ctx.get(service, false)).toBe(upstream)
+          expect((gateway as { invoke: unknown }).invoke).toBe(nativeInvoke)
+          expect(upstream.close).not.toHaveBeenCalled()
+        } finally {
+          disposeUpstream()
+          await fiber.dispose()
+          await ctx.fiber.dispose()
+        }
+      },
+    })))
+  })
+
   it('pauses beside a later upstream owner, restores its Gateway chain, and resumes', async () => {
     const dshHome = await mkdtemp(join(tmpdir(), 'dsh-desktop-remote-late-upstream-'))
     directories.push(dshHome)

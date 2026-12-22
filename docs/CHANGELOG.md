@@ -2,6 +2,26 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.0 — 2026-12-22
+
+> 正式版：npm `latest` dist-tag；需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 0.2.x 插件不互通，两端需同时升级。
+
+> Stable: npm `latest` dist-tag; requires DSH `0.3.0-rc.4` or a later 0.3 release. It does not interoperate with 0.2.x plugins; upgrade both ends together.
+
+### 中文
+
+- 支持 DSH `0.3.0`：更新 Native Remote 接口、模型与文档预览接口，以及 CodeX / ACP 虚拟工作区所需入口；不再支持 DSH `0.2.x`。
+- 修复远程工作区展开右侧边栏时顶部状态条与「退出」被隐藏的问题；状态条会移开右侧边栏并保持可点击。
+- 修复 npm 安装版在 DSH 冷启动时远程入口不可用、状态条不显示的问题：发布包运行时自包含，bundle patch 正确注入 `webServer`。
+- 本插件独立运行，不识别、停用或改写其他插件；共享 Gateway 时只恢复自己仍持有的方法，避免卸载顺序覆盖其他插件。
+
+### English
+
+- Support DSH `0.3.0`: update the native Remote APIs, model and document-preview APIs, and the entries required by CodeX / ACP virtual workspaces. DSH `0.2.x` is no longer supported.
+- Fix the top Remote status strip and Exit action disappearing when the DSH 0.3 right sidebar is expanded. The strip moves clear of that column and remains clickable.
+- Fix the npm-installed Remote entry being unavailable and the status strip missing after a fresh DSH start. The published runtime is self-contained and its bundle patch injects `webServer`.
+- Run independently of other plugins without identifying, disabling, or rewriting them. Shared Gateway methods are restored only while this plugin still owns them, so disposal order cannot remove another plugin's wrapper.
+
 ## 0.3.0-beta.4 — 2026-12-22
 
 > 测试版：npm `beta` dist-tag；`0.3.0-beta.3` 的运行时修复沿用，本版撤回其中的插件间识别逻辑。

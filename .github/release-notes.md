@@ -1,23 +1,21 @@
-**测试版 / Beta**：npm `beta` dist-tag 现指向 `0.2.2-beta.1`，`latest` 仍为 `0.2.1`。
+**正式版 / Stable**：npm `latest` dist-tag 现指向 `0.3.0`。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 0.2.x 插件不互通，两端需同时升级。
 
 ## 中文
 
-- 手动连接新增「主机身份指纹」可选输入框：从主机分享的连接 URL 复制该值，首次连接就固定主机身份；留空仍为首次信任。
-- 手动连接端口默认填入 59290（Host 默认监听端口），只需填地址和令牌即可保存。
-- 移除「连接名称」：保存的连接直接以 `地址:端口` 显示，少填一项。
-- 连接 URL、主机令牌与本机监听令牌的显示/隐藏改为眼睛图标按钮，方便核对粘贴的长链接和令牌。
-- 与 `0.2.1` 无协议或传输变化，可混用；建议两端保持同一版本。
+- 支持 DSH `0.3.0`：更新 Native Remote 接口、模型与文档预览接口，以及 CodeX / ACP 虚拟工作区所需入口。
+- 修复远程工作区展开右侧边栏时顶部状态条与「退出」被隐藏的问题；状态条会移开右侧边栏并保持可点击。
+- 修复 npm 安装版在 DSH 冷启动时远程入口不可用、状态条不显示的问题：发布包运行时自包含，bundle patch 正确注入 `webServer`。
+- 本插件独立运行，不识别、停用或改写其他插件；共享 Gateway 时只恢复自己仍持有的方法，避免卸载顺序覆盖其他插件。
 
 ## English
 
-- Manual connection gains an optional Host identity fingerprint field: copy it from a Host share URL to pin that Host on first contact; leave it empty to trust the first Host that answers.
-- Prefill the manual connection port with 59290, the default Host listener port, so an address and a token are enough to save.
-- Drop the connection name: saved connections show `address:port`, with one less field to fill.
-- Use eye-icon toggles instead of text buttons for revealing the connection URL, Host token and local listener token.
-- No protocol or transport changes from `0.2.1`; either version can connect, but matching versions are recommended.
+- Support DSH `0.3.0`: update the native Remote APIs, model and document-preview APIs, and the entries required by CodeX / ACP virtual workspaces.
+- Fix the top Remote status strip and Exit action disappearing when the DSH 0.3 right sidebar is expanded. The strip moves clear of that column and remains clickable.
+- Fix the npm-installed Remote entry being unavailable and the status strip missing after a fresh DSH start. The published runtime is self-contained and its bundle patch injects `webServer`.
+- Run independently of other plugins without identifying, disabling, or rewriting them. Shared Gateway methods are restored only while this plugin still owns them, so disposal order cannot remove another plugin's wrapper.
 
 ## 安装 / Install
 
-测试版可通过 DSH 官方插件管理安装 `dsh-desktop-remote@beta`（npm `beta` = `0.2.2-beta.1`），或使用本仓库 tag `v0.2.2-beta.1`。两端保持同一版本。
+正式版可通过 DSH 官方插件管理安装 `dsh-desktop-remote@latest` 或 `dsh-desktop-remote@0.3.0`，也可使用本仓库 tag `v0.3.0`。两端保持同一版本。
 
-Install the beta through DSH plugin management with `dsh-desktop-remote@beta` (npm `beta` = `0.2.2-beta.1`), or use this repository tag `v0.2.2-beta.1`. Keep the same version on both computers.
+Install the stable release through DSH plugin management with `dsh-desktop-remote@latest` or `dsh-desktop-remote@0.3.0`, or use this repository tag `v0.3.0`. Keep the same version on both computers.

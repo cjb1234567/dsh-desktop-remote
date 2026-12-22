@@ -164,11 +164,12 @@ describe('HarnessRemoteBridge', () => {
       ok: true,
       value: [{ id: 'session-1' }],
     })
-    await expect(bridge.call({ endpoint: 'session/canOpenWorkspacePath', payload: { args: {} } })).resolves.toEqual({
+    await expect(bridge.call({ endpoint: 'models/catalog', payload: { args: {} } })).resolves.toEqual({
       ok: true,
-      value: true,
+      value: [{ id: 'session-1' }],
     })
     expect(dispatch).toHaveBeenCalledWith('session/list', { args: {} }, expect.any(AbortSignal))
+    expect(dispatch).toHaveBeenCalledWith('models/catalog', { args: {} }, expect.any(AbortSignal))
 
     await expect(bridge.call({ endpoint: 'directoryPicker/pick', payload: { args: {} } }))
       .rejects.toMatchObject({ code: 'METHOD_NOT_ALLOWED' })
@@ -179,13 +180,13 @@ describe('HarnessRemoteBridge', () => {
     await expect(bridge.call({ endpoint: 'permissionPresets/catalog', payload: { args: {} } })).resolves.toMatchObject({ ok: true })
     expect(dispatch).toHaveBeenCalledWith('permissionPresets/catalog', { args: {} }, expect.any(AbortSignal))
     await expect(bridge.call({ endpoint: 'permissionPresets/select', payload: { args: {} } })).rejects.toMatchObject({ code: 'METHOD_NOT_ALLOWED' })
-    expect(dispatch).toHaveBeenCalledTimes(2)
-    for (const endpoint of ['session/projections', 'session/initializeDefaultModel', 'workspace/pinSession', 'workspace/unpinSession', 'userQuestions/answer', 'claudeCodeMods/pressBand', 'schedule/list', 'schedule/catalog']) {
+    expect(dispatch).toHaveBeenCalledTimes(3)
+    for (const endpoint of ['session/projections', 'session/events', 'sessionStatus/mark', 'models/catalog', 'models/initializeDefaultModel', 'workspace/pinSession', 'workspace/unpinSession', 'workspace/archiveAllSessions', 'userQuestions/answer', 'userQuestions/holdTimeout', 'claudeCodeMods/pressBand', 'schedule/list', 'schedule/catalog', 'schedule/edit', 'subagents/interruptByUser', 'subagents/selectModelByUser', 'officeKit/render', 'officeKit/generation', 'workspaceFiles/search', 'job/kill', 'agentPresets/composed']) {
       const payload = { args: { request: { sessionId: 'session-1' } } }
       await expect(bridge.call({ endpoint, payload })).resolves.toMatchObject({ ok: true })
       expect(dispatch).toHaveBeenLastCalledWith(endpoint, payload, expect.any(AbortSignal))
     }
-    for (const endpoint of ['schedule/create', 'schedule/arbitrary', 'schedule/updateAll']) {
+    for (const endpoint of ['schedule/create', 'schedule/run', 'schedule/deleteInactive', 'schedule/arbitrary', 'schedule/updateAll', 'settings/openSettingsDocument', 'fileUploads/upload', 'subagents/interruptByParent', 'officeToPdf/render']) {
       await expect(bridge.call({ endpoint, payload: { args: {} } })).rejects.toMatchObject({ code: 'METHOD_NOT_ALLOWED' })
     }
   })
@@ -193,8 +194,8 @@ describe('HarnessRemoteBridge', () => {
   it('preserves official schedule management requests, conflicts and missing-task results', async () => {
     await runScenarios([
       { endpoint: 'schedule/history', request: { sessionId: 'session-1', id: 'task-1', limit: 20, before: 'message-1' }, value: { id: 'task-1', records: [], earlierRecordsUnavailable: false, earlierRecordsPruned: false, retention: { days: 30, records: 100 } } },
-      { endpoint: 'schedule/update', request: { sessionId: 'session-1', id: 'task-1', expected: { id: 'task-1', kind: 'at', title: 'Old', prompt: 'Check build', scheduledAt: '2026-10-23T00:00:00.000Z' }, title: 'New' }, value: { id: 'task-1', updated: false, code: 'schedule_conflict' } },
-      { endpoint: 'schedule/delete', request: { sessionId: 'session-1', id: 'task-1' }, value: { id: 'task-1', deleted: false, code: 'schedule_not_found' } },
+      { endpoint: 'schedule/edit', request: { id: 'task-1', action: 'edit', expected: { id: 'task-1', kind: 'at', title: 'Old', prompt: 'Check build', scheduledAt: '2026-10-23T00:00:00.000Z' }, title: 'New' }, value: { ok: false, code: 'schedule_conflict' } },
+      { endpoint: 'schedule/edit', request: { id: 'task-1', action: 'delete' }, value: { ok: false, code: 'schedule_not_found' } },
     ].map(({ endpoint, request, value }) => ({
       name: endpoint,
       run: async () => {
@@ -566,7 +567,7 @@ describe('HarnessRemoteBridge', () => {
 
     await expect(bridge.call({ endpoint: 'workspaceFiles/readBytes', payload: { args: { path: '/tmp/a.png', range: { offset: 0, length: 3 } } } }))
       .resolves.toMatchObject({ ok: true, value: { data: 'AP8Q' } })
-    await expect(bridge.call({ endpoint: 'officeToPdf/render', payload: { args: { path: '/tmp/a.docx' } } }))
+    await expect(bridge.call({ endpoint: 'officeKit/render', payload: { args: { path: '/tmp/a.docx' } } }))
       .resolves.toMatchObject({ ok: true, value: { data: 'JVBE' } })
   })
 

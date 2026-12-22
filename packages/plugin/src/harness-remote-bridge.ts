@@ -110,6 +110,7 @@ const INLINE_TRANSFER_RESPONSE_BYTES = 2 * 1024 * 1024
 export const HARNESS_REMOTE_ALLOWLIST = [
   '$events',
   '$events/result',
+  'agentPresets/composed',
   'agentPresets/list',
   'agentPresets/read',
   'agentPresets/select',
@@ -128,12 +129,15 @@ export const HARNESS_REMOTE_ALLOWLIST = [
   'goals/resume',
   'job/list',
   'job/follow',
+  'job/kill',
   'llm/discoverModels',
   'llm/listConfigurableProviders',
   'llm/listProviders',
   'messageFeedback/delete',
   'messageFeedback/list',
   'messageFeedback/put',
+  'models/catalog',
+  'models/initializeDefaultModel',
   'pluginInventory/list',
   'pluginManager/listBundles',
   'pluginManager/listPlugins',
@@ -143,23 +147,19 @@ export const HARNESS_REMOTE_ALLOWLIST = [
   'schedule/list',
   'schedule/catalog',
   'schedule/history',
-  'schedule/update',
-  'schedule/delete',
+  'schedule/edit',
   'session/attachment',
   'session/cancel',
-  'session/canOpenWorkspacePath',
   'session/control',
   'session/create',
+  'session/events',
   'session/follow',
   'session/fork',
   'session/list',
-  'session/modelCatalog',
   'session/page',
   'session/prompt',
   'remoteAccess/follow',
   'session/projections',
-  'session/initializeDefaultModel',
-  'session/workspacePathApplications',
   'session/rename',
   'session/search',
   'session/selectModel',
@@ -170,22 +170,26 @@ export const HARNESS_REMOTE_ALLOWLIST = [
   'settings/replace',
   'settings/update',
   'skills/list',
-  'subagents/interruptByParent',
-  'subagents/list',
+  'sessionStatus/follow',
+  'sessionStatus/mark',
+  'subagents/interruptByUser',
   'subagents/prompt',
+  'subagents/selectModelByUser',
   'userQuestions/answer',
   'userQuestions/attachWait',
+  'userQuestions/holdTimeout',
+  'userQuestions/watchTimeout',
   'claudeCodeMods/watchBand',
   'claudeCodeMods/pressBand',
   'workspaceFiles/list',
   'workspaceFiles/stat',
   'workspaceFiles/read',
   'workspaceFiles/readBytes',
-  'workspaceFiles/readAll',
-  'workspaceFiles/readRelated',
+  'workspaceFiles/search',
   'workspaceFiles/changes',
-  'officeToPdf/render',
-  'officeToPdf/generation',
+  'officeKit/render',
+  'officeKit/generation',
+  'workspace/archiveAllSessions',
   'workspace/archiveSession',
   'workspace/create',
   'workspace/delete',
@@ -619,7 +623,7 @@ function requiresWorkspaceChangePath(version: string | undefined): boolean {
   const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version?.trim() ?? '')
   if (match === null) return false
   return Number(match[1]) === 0
-    && ((Number(match[2]) === 1 && Number(match[3]) >= 7) || Number(match[2]) === 2)
+    && ((Number(match[2]) === 1 && Number(match[3]) >= 7) || Number(match[2]) >= 2)
 }
 
 async function dispatchCommandForHost(
@@ -658,7 +662,7 @@ function decodeCanonicalBase64(value: string): Uint8Array {
 }
 
 function normalizeWorkspaceBinaryResult(endpoint: string, result: TypertRpcResult): TypertRpcResult {
-  if (result.ok !== true || (endpoint !== 'workspaceFiles/readBytes' && endpoint !== 'officeToPdf/render')) return result
+  if (result.ok !== true || (endpoint !== 'workspaceFiles/readBytes' && endpoint !== 'officeKit/render')) return result
   if (!isJsonRecord(result.value)) return result
   const directBytes = isBinary(result.value.data) ? result.value.data : undefined
   const attachmentBytes = directBytes === undefined ? attachmentAt(result, ['data']) : undefined

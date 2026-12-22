@@ -6,10 +6,10 @@ DSH Desktop Remote 通过官方 Typert Remote carrier 进入另一台电脑的�
 
 - 两台电脑在实际运行的 profile 中，通过 DSH 官方插件管理安装 `github:cjb1234567/dsh-desktop-remote`。
 - Host 必须提供官方 `typertGateway` 和受支持的 Remote carrier；本机须提供插件依赖的原生 connection 和 UI 模块。
-- 开发依赖使用 Harness `0.2.1-rc.1`、Cordis `4.0.5`。Harness peer range 包含 `>=0.2.0-rc.1 <0.3.0-0`，并显式接纳 `0.2.1` / `0.2.2` 预发布范围。包版本满足范围**不等于**其中每个 runtime 均已验收。
+- 开发依赖使用 Harness `0.3.0-rc.4`、Cordis `4.2.1`。插件声明 `engines.dsh: ^0.3.0-rc.4` 以及一致的 `@deepseek-ai/dsh-*` peer range。DSH `0.2.x` 系列被有意排除：其客户端 Remote API 早于本版本。包版本满足范围**不等于**其中每个 runtime 均已验收。
 - 在认证加密通道内调用 `harness.transport.describe`，必须返回受支持的原生 Remote 格式。缺少能力发现、格式冲突或没有支持的 carrier 时，在进入工作区前拒绝。
 
-源码包含 Session V3 与受支持的较早 Typert 格式归一化、缺失字体字段显示默认值、终端双向流兼容。这些是限定的兼容路径，不是任意 Harness 版本的协议翻译，也不能仅凭版本名称承诺可用。
+源码包含受支持的较早会话格式归一化、缺失字体字段显示默认值，以及终端双向流对仍被识别之旧路径的兼容。这些是限定的兼容路径，不是任意 Harness 版本的协议翻译，也不能仅凭版本名称承诺可用。DSH `0.3.0-rc.4` 提供 Session V4 记录；插件按原样传递当前记录，不向旧客户端降级。
 
 ## 原生 UI 与访问边界
 
@@ -30,6 +30,8 @@ discovery 与 WebSocket upgrade 不携带凭据；共享 token 仅在 Noise 握�
 ## 验证边界
 
 源码兼容、包范围、本机测试及构建成功不能代替跨电脑验收。具体目标版本、Windows/macOS/Linux 权限、休眠后恢复、长时间会话及复杂开发预览，需要各自的实际运行验证。本文不宣称这些组合已全部通过。
+
+针对 `0.3.0-rc.4` 的本机验证包括：隔离 Web profile 中的插件激活与 Remote DSH 面板、两个隔离 Windows 实例之间的 LAN 连接、远程工作区列表、客户端界面切换到远程模式，以及 Host 上观察到的后续远程调用。完整对话轮次（测试 Host 未配置模型）、真实跨电脑链路、Desktop 与重连场景仍未验证。依赖 Host 本机桌面、账号、设备中心或插件事件的远程操作按设计仍不在固定 allowlist 内。
 
 ## 事实依据
 

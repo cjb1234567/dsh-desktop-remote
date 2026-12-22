@@ -2,6 +2,28 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.0-beta.1 — 2026-12-22
+
+> 测试版：npm `beta` dist-tag；需要 DSH `0.3.0-rc.4` 或更高的 0.3 预发布/正式版。与 0.2.x 插件不互通，两端需同时升级。
+
+> Beta: npm `beta` dist-tag; requires DSH `0.3.0-rc.4` or a later 0.3 prerelease/stable release. It does not interoperate with 0.2.x plugins; upgrade both ends together.
+
+### 中文
+
+- 适配 DSH `0.3.0-rc.4`：开发基线升级到 Harness `0.3.0-rc.4` 与 Cordis `4.2.1`，声明 `engines.dsh: ^0.3.0-rc.4`，不再接受 DSH `0.2.x` 客户端/宿主。
+- 更新 Remote 固定 allowlist 到 0.3 官方接口：模型目录与默认模型改用 `models/*`，文档预览改用 `officeKit/*`，补上 `session/events`、`sessionStatus/*`、`workspaceFiles/search`、`subagents/interruptByUser` / `selectModelByUser`、`userQuestions/holdTimeout` / `watchTimeout`、`job/kill`、`schedule/edit`、`workspace/archiveAllSessions` 与 `agentPresets/composed`，并移除已不存在的 0.2 接口名。
+- 状态事件流路由适配 DSH `0.2.2+` 的 WebServer 鉴权（`auth: 'required'` 与 `connection.admit`），在 `0.3.0-rc.4` 上恢复 SSE 状态推送。
+- 修复 `0.3.0-rc.4` 下插件启动后没有远程访问入口的问题：更新客户端注入的官方 UI 包列表，并移除已下线的设置插件包引用。
+- CodeX / ACP 虚拟工作区补上 0.3 客户端使用的 `models/catalog`、`models/initializeDefaultModel` 与 `session/events` 入口。
+
+### English
+
+- Adapt to DSH `0.3.0-rc.4`: move the development baseline to Harness `0.3.0-rc.4` and Cordis `4.2.1`, declare `engines.dsh: ^0.3.0-rc.4`, and stop claiming DSH `0.2.x` client/Host compatibility.
+- Move the fixed Remote allowlist to the 0.3 APIs: model catalog/default switching uses `models/*`, document preview uses `officeKit/*`, and add `session/events`, `sessionStatus/*`, `workspaceFiles/search`, `subagents/interruptByUser` / `selectModelByUser`, `userQuestions/holdTimeout` / `watchTimeout`, `job/kill`, `schedule/edit`, `workspace/archiveAllSessions` and `agentPresets/composed`; remove endpoints that no longer exist in 0.3.
+- Adapt the status event-stream route to DSH `0.2.2+` WebServer admission (`auth: 'required'` with `connection.admit`) so SSE status updates work again on `0.3.0-rc.4`.
+- Restore the Remote DSH entry on `0.3.0-rc.4` by replacing removed UI settings-package references and updating the client injection list.
+- Give the CodeX / ACP virtual workspaces the `models/catalog`, `models/initializeDefaultModel` and `session/events` entries the 0.3 client calls.
+
 ## 0.2.2-beta.1 — 2026-12-11
 
 > 测试版：npm `beta` dist-tag；`latest` 仍为 `0.2.1`。

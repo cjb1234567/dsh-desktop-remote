@@ -6,10 +6,10 @@ DSH Desktop Remote enters a remote computer's complete native DSH UI and working
 
 - Install `github:cjb1234567/dsh-desktop-remote` through official DSH plugin management on both computers, in the profiles actually running.
 - The Host must provide the official `typertGateway` and a supported Remote carrier. The local computer must provide the native connection and UI modules required by the plugin.
-- The development dependencies use Harness `0.2.1-rc.1` and Cordis `4.0.5`. Declared Harness peer ranges include `>=0.2.0-rc.1 <0.3.0-0`, with explicit `0.2.1` and `0.2.2` prerelease ranges. A matching package range is **not** proof that every runtime in it has been tested.
+- The development dependencies use Harness `0.3.0-rc.4` and Cordis `4.2.1`. The plugin declares `engines.dsh: ^0.3.0-rc.4` and matching `@deepseek-ai/dsh-*` peer ranges. Releases in the DSH `0.2.x` line are intentionally excluded: their client Remote API predates this release. A matching package range is **not** proof that every runtime in it has been tested.
 - Authenticated `harness.transport.describe` must advertise a supported native Remote format. Missing discovery, conflicting formats or no supported carrier are rejected before entering a workspace.
 
-The code includes Session V3 and supported earlier Typert-format normalization, theme defaults for missing font fields, and terminal duplex-stream compatibility. These are bounded compatibility paths, not a promise to translate arbitrary Harness versions or to support a runtime solely because a version string looks familiar.
+The code includes supported earlier-session normalization, theme defaults for missing font fields, and terminal duplex-stream compatibility for the bounded legacy paths it still recognizes. Those paths do not translate arbitrary Harness versions or make a runtime supported because a version string looks familiar. DSH `0.3.0-rc.4` serves Session V4 records; the plugin passes current records through and does not downgrade them for older clients.
 
 ## Native UI and access boundaries
 
@@ -30,6 +30,8 @@ Discovery and the WebSocket upgrade carry no credential; the shared token is pro
 ## Validation boundaries
 
 Source-level compatibility, package ranges, local tests and successful builds do not establish cross-computer acceptance. Real target versions, Windows/macOS/Linux permissions, reconnect after sleep, long-lived sessions and complex development previews require their own runtime verification. This document does not claim that those combinations have all passed.
+
+For `0.3.0-rc.4`, local verification covers plugin activation and the Remote DSH modal on an isolated Web profile, a LAN connection between two isolated Windows instances, remote workspace listing, switching the client UI into Remote mode, and the follow-up Remote calls observed on the Host. Full conversation turns (no model was configured in the test Host), real cross-computer links, Desktop and reconnect scenarios remain unverified. Remote operations that require Host-local desktop, account, device-hub or plugin-event capabilities remain outside the fixed allowlist by design.
 
 ## Evidence
 

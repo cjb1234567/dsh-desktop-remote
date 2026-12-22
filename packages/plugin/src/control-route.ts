@@ -15,6 +15,12 @@ const INVALID_REQUEST_RPC_ID = 'invalid-request'
 
 interface HostConnectionHandleLike {
   requestRejection?(request: { headers: IncomingHttpHeaders }): number | undefined
+  /**
+   * DSH 0.2.2+ replaced `requestRejection` with `admit`; the Web Server itself
+   * authenticates `required` routes and passes the admitted Peer to the
+   * handler. Only presence is used here: admission stays owned by DSH.
+   */
+  admit?(request: { headers: IncomingHttpHeaders; url?: URL; method?: string }): unknown
   rpc: {
     handle?(
       channel: string,
@@ -28,6 +34,8 @@ export interface HostWebServerLike {
   register(route: {
     kind: 'prefix'
     path: string
+    /** DSH 0.2.2+ route admission policy. Older releases did not know this field. */
+    auth?: 'required'
     handler(req: IncomingMessage, res: ServerResponse): void | Promise<void>
   }): () => void | Promise<void>
 }
@@ -50,10 +58,14 @@ export function registerControlRoute(
   webServer?: HostWebServerLike,
   statusStream?: ControlStatusStreamLike,
 ): () => Promise<void> {
-  if (webServer !== undefined && connection.requestRejection !== undefined) {
+  if (webServer !== undefined && (connection.requestRejection !== undefined || typeof connection.admit === 'function')) {
     const dispose = webServer.register({
       kind: 'prefix',
       path: CONTROL_RPC_PREFIX,
+      // The status stream is owner data. DSH 0.2.2+ defaults routes to
+      // `required`, and naming it keeps that boundary explicit on every release
+      // whose Web Server understands the field.
+      auth: 'required',
       handler: (req, res) => handleControlRequest(connection, handler, req, res, statusStream),
     })
     return async () => {

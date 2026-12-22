@@ -77304,6 +77304,8 @@ var AcpVirtualHarness = class _AcpVirtualHarness {
           return business(await this.sessionHistory(requestArg(args)));
         case "session/page":
           return business(await this.sessionPage(requestArg(args)));
+        case "session/events":
+          return business(await this.sessionPage(requestArg(args)));
         case "session/prompt":
           return business(await this.prompt(requestArg(args), signal));
         case "session/cancel":
@@ -77321,6 +77323,15 @@ var AcpVirtualHarness = class _AcpVirtualHarness {
           const models = await this.hostSessionModels(sessionId);
           return business(success2({ default: models.current, routableProviders: models.routable ? [models.current.provider] : [], groups: models.groups, failures: models.failures }));
         }
+        case "models/catalog": {
+          const sessionId = await this.preferredSessionId();
+          const catalog = modelCatalog(this.backend);
+          if (!sessionId) return business(success2(catalog));
+          const models = await this.hostSessionModels(sessionId);
+          return business(success2({ default: models.current, routableProviders: models.routable ? [models.current.provider] : [], groups: models.groups, failures: models.failures }));
+        }
+        case "models/initializeDefaultModel":
+          return business(success2(void 0));
         case "session/models": {
           const sessionId = this.resolveSessionId(extractSessionId(requestArg(args)));
           try {
@@ -89653,6 +89664,8 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
           return business2(await this.sessionHistory(requestArg2(args), signal));
         case "session/page":
           return business2(await this.sessionPage(requestArg2(args), signal));
+        case "session/events":
+          return business2(await this.sessionPage(requestArg2(args), signal));
         case "session/prompt":
           return business2(await this.prompt(requestArg2(args), signal));
         case "session/cancel":
@@ -89665,6 +89678,10 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
           return business2(await this.attachment(requestArg2(args), signal));
         case "session/modelCatalog":
           return business2(success3(modelCatalog2(await this.models(signal))));
+        case "models/catalog":
+          return business2(success3(modelCatalog2(await this.models(signal))));
+        case "models/initializeDefaultModel":
+          return business2(success3(void 0));
         case "session/models": {
           const sessionId = requiredString2(requestArg2(args).sessionId, "sessionId");
           nativeThreadId(sessionId);
@@ -90249,10 +90266,14 @@ var STATUS_STREAM_PATH = `${CONTROL_RPC_PREFIX}/${STATUS_STREAM_ENDPOINT}`;
 var ENDPOINT_SEGMENT_PATTERN = /^[A-Za-z0-9_$.-]+$/;
 var INVALID_REQUEST_RPC_ID = "invalid-request";
 function registerControlRoute(connection, handler, webServer, statusStream) {
-  if (webServer !== void 0 && connection.requestRejection !== void 0) {
+  if (webServer !== void 0 && (connection.requestRejection !== void 0 || typeof connection.admit === "function")) {
     const dispose = webServer.register({
       kind: "prefix",
       path: CONTROL_RPC_PREFIX,
+      // The status stream is owner data. DSH 0.2.2+ defaults routes to
+      // `required`, and naming it keeps that boundary explicit on every release
+      // whose Web Server understands the field.
+      auth: "required",
       handler: (req, res) => handleControlRequest(connection, handler, req, res, statusStream)
     });
     return async () => {
@@ -90386,7 +90407,7 @@ function harnessSessionGeneration(version2) {
   const major = Number(match[1]);
   const minor = Number(match[2]);
   const patch = Number(match[3]);
-  return major === 0 && (minor === 1 && patch >= 5 || minor === 2) ? "v3" : "legacy";
+  return major === 0 && (minor === 1 && patch >= 5 || minor === 2 || minor === 3) ? "v3" : "legacy";
 }
 async function readHarnessManifestVersion(manifestPath) {
   try {
@@ -90897,7 +90918,7 @@ function base64ToBytes2(value) {
   return bytes;
 }
 function normalizeWorkspaceBinaryResult(endpoint, value) {
-  if (endpoint !== "workspaceFiles/readBytes" && endpoint !== "officeToPdf/render") return value;
+  if (endpoint !== "workspaceFiles/readBytes" && endpoint !== "officeKit/render") return value;
   if (!isRecord8(value) || typeof value.data !== "string") return value;
   return { ...value, data: base64ToBytes2(value.data) };
 }
@@ -91829,7 +91850,7 @@ function normalizeServerUrl(value) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.2.2-beta.1";
+var PLUGIN_VERSION = "0.3.0-beta.1";
 
 // src/server-api.ts
 var TERMINAL_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -92728,7 +92749,7 @@ var TypertGatewaySwitch = class {
 };
 function workspaceConnectionResult(endpoint, result) {
   if (endpoint === "terminal/environment" && result.ok) return { ...result, value: normalizeTerminalEnvironment(endpoint, result.value) };
-  if (endpoint !== "workspaceFiles/readBytes" && endpoint !== "officeToPdf/render") return result;
+  if (endpoint !== "workspaceFiles/readBytes" && endpoint !== "officeKit/render") return result;
   if (!result.ok || !isRecord10(result.value) || !(result.value.data instanceof Uint8Array)) return result;
   return {
     ...result,
@@ -105268,6 +105289,7 @@ var INLINE_TRANSFER_RESPONSE_BYTES3 = 2 * 1024 * 1024;
 var HARNESS_REMOTE_ALLOWLIST = [
   "$events",
   "$events/result",
+  "agentPresets/composed",
   "agentPresets/list",
   "agentPresets/read",
   "agentPresets/select",
@@ -105286,12 +105308,15 @@ var HARNESS_REMOTE_ALLOWLIST = [
   "goals/resume",
   "job/list",
   "job/follow",
+  "job/kill",
   "llm/discoverModels",
   "llm/listConfigurableProviders",
   "llm/listProviders",
   "messageFeedback/delete",
   "messageFeedback/list",
   "messageFeedback/put",
+  "models/catalog",
+  "models/initializeDefaultModel",
   "pluginInventory/list",
   "pluginManager/listBundles",
   "pluginManager/listPlugins",
@@ -105301,23 +105326,19 @@ var HARNESS_REMOTE_ALLOWLIST = [
   "schedule/list",
   "schedule/catalog",
   "schedule/history",
-  "schedule/update",
-  "schedule/delete",
+  "schedule/edit",
   "session/attachment",
   "session/cancel",
-  "session/canOpenWorkspacePath",
   "session/control",
   "session/create",
+  "session/events",
   "session/follow",
   "session/fork",
   "session/list",
-  "session/modelCatalog",
   "session/page",
   "session/prompt",
   "remoteAccess/follow",
   "session/projections",
-  "session/initializeDefaultModel",
-  "session/workspacePathApplications",
   "session/rename",
   "session/search",
   "session/selectModel",
@@ -105328,22 +105349,26 @@ var HARNESS_REMOTE_ALLOWLIST = [
   "settings/replace",
   "settings/update",
   "skills/list",
-  "subagents/interruptByParent",
-  "subagents/list",
+  "sessionStatus/follow",
+  "sessionStatus/mark",
+  "subagents/interruptByUser",
   "subagents/prompt",
+  "subagents/selectModelByUser",
   "userQuestions/answer",
   "userQuestions/attachWait",
+  "userQuestions/holdTimeout",
+  "userQuestions/watchTimeout",
   "claudeCodeMods/watchBand",
   "claudeCodeMods/pressBand",
   "workspaceFiles/list",
   "workspaceFiles/stat",
   "workspaceFiles/read",
   "workspaceFiles/readBytes",
-  "workspaceFiles/readAll",
-  "workspaceFiles/readRelated",
+  "workspaceFiles/search",
   "workspaceFiles/changes",
-  "officeToPdf/render",
-  "officeToPdf/generation",
+  "officeKit/render",
+  "officeKit/generation",
+  "workspace/archiveAllSessions",
   "workspace/archiveSession",
   "workspace/create",
   "workspace/delete",
@@ -105719,7 +105744,7 @@ function isDshV02OrNewer(version2) {
 function requiresWorkspaceChangePath(version2) {
   const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version2?.trim() ?? "");
   if (match === null) return false;
-  return Number(match[1]) === 0 && (Number(match[2]) === 1 && Number(match[3]) >= 7 || Number(match[2]) === 2);
+  return Number(match[1]) === 0 && (Number(match[2]) === 1 && Number(match[3]) >= 7 || Number(match[2]) >= 2);
 }
 async function dispatchCommandForHost(gateway, payload, signal, harnessVersion) {
   const parsed = commandExecutePayloadSchema.parse(payload);
@@ -105750,7 +105775,7 @@ function decodeCanonicalBase643(value) {
   return bytes;
 }
 function normalizeWorkspaceBinaryResult2(endpoint, result) {
-  if (result.ok !== true || endpoint !== "workspaceFiles/readBytes" && endpoint !== "officeToPdf/render") return result;
+  if (result.ok !== true || endpoint !== "workspaceFiles/readBytes" && endpoint !== "officeKit/render") return result;
   if (!isJsonRecord(result.value)) return result;
   const directBytes = isBinary(result.value.data) ? result.value.data : void 0;
   const attachmentBytes = directBytes === void 0 ? attachmentAt(result, ["data"]) : void 0;

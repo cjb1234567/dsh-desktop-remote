@@ -242,6 +242,7 @@ export class AcpVirtualHarness implements RemoteTypertGatewayTarget {
         case 'session/fork': return business(failure('bad-request', `${this.backendLabel()} Remote does not support session fork yet.`))
         case 'session/history': return business(await this.sessionHistory(requestArg(args)))
         case 'session/page': return business(await this.sessionPage(requestArg(args)))
+        case 'session/events': return business(await this.sessionPage(requestArg(args)))
         case 'session/prompt': return business(await this.prompt(requestArg(args), signal))
         case 'session/cancel': return business(await this.cancel(requestArg(args), signal))
         case 'session/rename': return business(await this.renameSession(requestArg(args)))
@@ -254,6 +255,14 @@ export class AcpVirtualHarness implements RemoteTypertGatewayTarget {
           const models = await this.hostSessionModels(sessionId)
           return business(success({ default: models.current, routableProviders: models.routable ? [models.current.provider] : [], groups: models.groups, failures: models.failures }))
         }
+        case 'models/catalog': {
+          const sessionId = await this.preferredSessionId()
+          const catalog = modelCatalog(this.backend)
+          if (!sessionId) return business(success(catalog))
+          const models = await this.hostSessionModels(sessionId)
+          return business(success({ default: models.current, routableProviders: models.routable ? [models.current.provider] : [], groups: models.groups, failures: models.failures }))
+        }
+        case 'models/initializeDefaultModel': return business(success(undefined))
         case 'session/models': {
           const sessionId = this.resolveSessionId(extractSessionId(requestArg(args)))
           try {

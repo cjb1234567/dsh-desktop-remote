@@ -126,6 +126,8 @@ export interface HostConnectionRpc {
 
 export interface HostConnectionHandle {
   requestRejection?(request: { headers: Record<string, string | string[] | undefined> }): number | undefined
+  /** DSH 0.2.2+ admission entry used only to detect the modern Web route. */
+  admit?(request: { headers: Record<string, string | string[] | undefined>; url?: URL; method?: string }): unknown
   rpc: HostConnectionRpc
 }
 

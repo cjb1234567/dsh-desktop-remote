@@ -378,7 +378,7 @@ function base64ToBytes(value: string): Uint8Array {
 
 /** Restore binary fields after the JSON-only Remote carrier. */
 function normalizeWorkspaceBinaryResult(endpoint: string, value: unknown): unknown {
-  if (endpoint !== 'workspaceFiles/readBytes' && endpoint !== 'officeToPdf/render') return value
+  if (endpoint !== 'workspaceFiles/readBytes' && endpoint !== 'officeKit/render') return value
   if (!isRecord(value) || typeof value.data !== 'string') return value
   return { ...value, data: base64ToBytes(value.data) }
 }

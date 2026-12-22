@@ -25,8 +25,9 @@ export function harnessSessionGeneration(version: string | undefined): HarnessSe
   const major = Number(match[1])
   const minor = Number(match[2])
   const patch = Number(match[3])
-  // 0.2.0 retains the existing Remote carrier; its on-disk format is unrelated.
-  return major === 0 && ((minor === 1 && patch >= 5) || minor === 2) ? 'v3' : 'legacy'
+  // 0.2.x and 0.3.x share the modern Typert Remote carrier generation. The
+  // on-disk Session format version is negotiated separately by the client.
+  return major === 0 && ((minor === 1 && patch >= 5) || minor === 2 || minor === 3) ? 'v3' : 'legacy'
 }
 
 /** Read a candidate manifest, ignoring every package that is not the Harness CLI. */

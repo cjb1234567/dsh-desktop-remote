@@ -28,10 +28,10 @@ describe('native sidebar access boundaries', () => {
   })
   it('allows the fixed native read-only methods, rejecting mutations and terminal extensions', async () => {
     const { bridge, dispatch } = setup('device-a')
-    for (const method of ['list', 'stat', 'read', 'readBytes', 'readAll', 'readRelated']) {
+    for (const method of ['list', 'stat', 'read', 'readBytes', 'search']) {
       await bridge.call({ endpoint: `workspaceFiles/${method}`, payload: { args: { workspaceFileScopeId: 'session-1', path: 'README.md' } } })
     }
-    expect(dispatch).toHaveBeenCalledTimes(6)
+    expect(dispatch).toHaveBeenCalledTimes(5)
     for (const endpoint of ['workspaceFiles/write', 'workspaceFiles/delete', 'terminal/exec', 'terminal/spawn']) {
       await expect(bridge.call({ endpoint, payload: { args: {} } })).rejects.toMatchObject({ code: 'METHOD_NOT_ALLOWED' })
     }

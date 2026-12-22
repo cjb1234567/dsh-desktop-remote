@@ -275,6 +275,33 @@ describe('loopback status event stream', () => {
     await expect(response.text()).resolves.toBe('unauthorized')
   })
 
+  it('registers an authenticated loopback route through the 0.2.2+ connection admission face', async () => {
+    const captured: Array<Record<string, unknown>> = []
+    let handler: ((req: IncomingMessage, res: ServerResponse) => void | Promise<void>) | undefined
+    const stream = new ControlStatusStream(async () => ({ mode: 'local' }))
+    const dispose = registerControlRoute(
+      {
+        admit: () => ({ peer: {} }),
+        rpc: { handle: () => { throw new Error('RPC fallback must not be registered') } },
+      } as unknown as HostConnectionHandle,
+      async () => ({ ok: true, value: {} }),
+      {
+        register: route => {
+          captured.push(route as unknown as Record<string, unknown>)
+          handler = route.handler
+          return () => { handler = undefined }
+        },
+      },
+      stream,
+    )
+
+    expect(captured).toHaveLength(1)
+    expect(captured[0]).toMatchObject({ kind: 'prefix', path: CONTROL_RPC_PREFIX, auth: 'required' })
+    expect(handler).toBeDefined()
+    await dispose()
+    expect(handler).toBeUndefined()
+  })
+
   it('does not throw when a carrier has no web server or rpc handle', async () => {
     const dispose = registerControlRoute(
       { rpc: {} } as unknown as HostConnectionHandle,

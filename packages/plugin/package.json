@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop-remote",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Enter the complete native remote DeepSeek Harness UI and workspace environment over an encrypted direct LAN connection.",
   "keywords": [
     "deepseek",
@@ -20,7 +20,7 @@
   "bugs": {
     "url": "https://github.com/cjb1234567/dsh-desktop-remote/issues"
   },
-  "author": "liguobao <lgb835485368@gmail.com>",
+  "author": "cjb1234567",
   "license": "MIT",
   "private": false,
   "publishConfig": {

@@ -2,6 +2,24 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.1 — 2026-12-22
+
+> 正式版：npm `latest` dist-tag；需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。
+
+> Stable: npm `latest` dist-tag; requires DSH `0.3.0-rc.4` or a later 0.3 release. It does not interoperate with `0.2.x` plugins; upgrade both ends together.
+
+### 中文
+
+- 插件作者元数据更新为 `cjb1234567`；文档底部继续保留对原项目 `liguobao/ds-harness-remote` 的致谢。
+- 文档：重写「开发初衷」相关段落，并新增[开发初衷与分层取舍](design/rationale.md)，说明插件只负责连接，网络交给用户自己的 VPN 或隧道。
+- 运行时行为、协议与兼容范围与 `0.3.0` 相同。
+
+### English
+
+- The plugin author metadata is now `cjb1234567`; the acknowledgements to the original project `liguobao/ds-harness-remote` remain at the bottom of the documentation.
+- Docs: rewrote the "why this plugin exists" passages and added [the development rationale](design/rationale.md), explaining that the plugin only handles the connection and leaves the network to your own VPN or tunnel.
+- Runtime behaviour, protocol and compatibility are unchanged from `0.3.0`.
+
 ## 0.3.0 — 2026-12-22
 
 > 正式版：npm `latest` dist-tag；需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 0.2.x 插件不互通，两端需同时升级。

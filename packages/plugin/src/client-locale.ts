@@ -132,7 +132,6 @@ export const en = {
   signedOut: 'Signed out and disconnected from Remote.',
   remoteRequestFailed: 'Remote mode request failed.',
   remoteControlUnavailable: 'Remote plugin control is still starting. Restart DSH if it stays unavailable.',
-  remoteUpstreamConflict: 'Another Remote plugin (ds-harness-remote) is using the Harness Gateway. Disable it to use this plugin; this entry recovers automatically.',
   switchTarget: 'Switch Local / Remote Harness target',
   harnessTarget: 'Harness target',
   close: 'Close',
@@ -483,7 +482,6 @@ export const zh: Record<keyof typeof en, string> = {
   signedOut: '已退出账号并断开 Remote 连接。',
   remoteRequestFailed: '远程模式请求失败。',
   remoteControlUnavailable: 'Remote 插件控制通道仍在启动；如果一直不可用，请重启 DSH。',
-  remoteUpstreamConflict: '另一个 Remote 插件（ds-harness-remote）正在使用 Harness Gateway。停用它即可使用本插件；本入口会自动恢复。',
   switchTarget: '切换本地或远程 Harness',
   harnessTarget: 'Harness 目标',
   close: '关闭',
@@ -709,4 +707,3 @@ export interface LocalizedMessage {
   key: LocaleKey
   params?: Record<string, string | number>
 }
-

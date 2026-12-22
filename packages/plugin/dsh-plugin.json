@@ -2,7 +2,7 @@
   "$schema": "https://dsh.community/schemas/dsh-plugin-0.15.json",
   "id": "community.dsh-desktop-remote",
   "name": "dsh-desktop-remote",
-  "version": "0.3.0-beta.3",
+  "version": "0.3.0-beta.4",
   "manifestVersion": "0.15",
   "facets": {
     "host": {

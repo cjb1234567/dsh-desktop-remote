@@ -114256,7 +114256,7 @@ function normalizeServerUrl(value) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.0-beta.3";
+var PLUGIN_VERSION = "0.3.0-beta.4";
 
 // src/server-api.ts
 var TERMINAL_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -124922,14 +124922,10 @@ var PluginControlRuntime = class {
   settingsWrites = 0;
   suppressedSettingsUpdate = false;
   scheduleExternalSettings;
-  statusNotice;
   setExternalSettingsScheduler(schedule) {
     this.scheduleExternalSettings = schedule;
   }
   /** Explain a temporarily suspended runtime (another Remote plugin owns the Gateway). */
-  setStatusNotice(notice) {
-    this.statusNotice = notice;
-  }
   /** Loader notifications fire synchronously inside replace; that write already owns application. */
   acceptsExternalSettingsUpdate() {
     if (this.settingsWrites === 0) return true;
@@ -125408,7 +125404,6 @@ var PluginControlRuntime = class {
       deviceName: hostname6(),
       hostAuthorizationAvailable: this.host !== void 0,
       ...this.lanConfigError === void 0 ? {} : { error: this.lanConfigError },
-      ...this.statusNotice === void 0 ? {} : { statusNotice: this.statusNotice },
       ...this.host === void 0 ? {} : { host: this.host.hostStatus() }
     };
   }
@@ -129916,10 +129911,6 @@ var name2 = "dsh-desktop-remote";
 var pluginSettingsNamespace = "dsh-desktop-remote";
 var DEFAULT_ENTRY_ID = "dsh-desktop-remote";
 var INCLUDE_ENTRY_PREFIX = "include:";
-var UPSTREAM_CONFLICT_POLL_MS = 1500;
-var UPSTREAM_REMOTE_NAMES = ["ds-harness-remote", "dsh-remote"];
-var UPSTREAM_REMOTE_SERVICES = ["dshRemote", "dshRemoteClient", "dsHarnessRemote", "dsHarnessRemoteClient"];
-var LIVE_FIBER_MAX_STATE = 2;
 function apply2(ctx, entry = void 0) {
   const readConfig = () => readEntryConfig(entry);
   const entryId = locateEntryId(ctx);
@@ -129954,9 +129945,6 @@ function apply2(ctx, entry = void 0) {
       disposePendingControl = void 0;
       await activate(activeContext, readConfig, entryId, tuiBinding, ctx);
     };
-    if (upstreamRemoteActive(runtimeContext)) {
-      return activateSuspended(runtimeContext, readConfig, entryId);
-    }
     if (tuiCommandsAvailable || new TypertGatewaySwitch(gateway).supportsCarrier()) {
       return startActiveRuntime(runtimeContext);
     }
@@ -129973,10 +129961,6 @@ async function activate(ctx, readConfig, entryId, tuiBinding, ownerContext = ctx
   const settingsBinding = await createSettingsBinding(ctx, settings, readConfig, entryId);
   const connection = ctx.get("connection");
   const webServer = ctx.get("webServer");
-  if (upstreamRemoteActive(ctx)) {
-    await activateSuspended(ctx, readConfig, entryId);
-    return;
-  }
   const resolvedConfig = resolveConfig2(settingsBinding?.get() ?? readConfig());
   const config3 = { ...resolvedConfig, serverUrl: void 0 };
   const defaultIdentityDirectory = new IdentityStore().directory;
@@ -130169,73 +130153,6 @@ async function activate(ctx, readConfig, entryId, tuiBinding, ownerContext = ctx
     }
     return closeRuntime;
   }, "dsh-desktop-remote lifecycle");
-  let suspendStarted = false;
-  const suspendForUpstream = () => {
-    if (closed || suspendStarted) return;
-    suspendStarted = true;
-    logger2.warn("Remote Host paused because another Remote plugin owns the Harness Gateway; it resumes automatically when that plugin stops.", {
-      code: "LAN_GATEWAY_CONFLICT"
-    });
-    void closeRuntime().catch(() => void 0).finally(() => {
-      void ctx.fiber.restart().catch(() => {
-        suspendStarted = false;
-      });
-    });
-  };
-  for (const service of UPSTREAM_REMOTE_SERVICES) {
-    ctx.inject([service], suspendForUpstream);
-  }
-  ctx.effect(() => {
-    const timer2 = setInterval(() => {
-      if (upstreamRemoteActive(ctx)) suspendForUpstream();
-    }, UPSTREAM_CONFLICT_POLL_MS);
-    return () => clearInterval(timer2);
-  }, "dsh-desktop-remote upstream ownership monitor");
-}
-async function activateSuspended(ctx, readConfig, entryId) {
-  const settings = ctx.get("settings");
-  const settingsBinding = await createSettingsBinding(ctx, settings, readConfig, entryId);
-  const connection = ctx.get("connection");
-  const webServer = ctx.get("webServer");
-  if (connection !== void 0) {
-    ctx.effect(() => {
-      const control = new PluginControlRuntime(
-        resolveConfig2(settingsBinding?.get() ?? readConfig()),
-        new IdentityStore().directory,
-        settingsBinding,
-        void 0,
-        void 0
-      );
-      control.setStatusNotice("UPSTREAM_CONFLICT");
-      return control.register(connection, webServer);
-    }, "dsh-desktop-remote suspended control");
-  }
-  ctx.effect(() => {
-    let restarting = false;
-    const timer2 = setInterval(() => {
-      if (restarting || upstreamRemoteActive(ctx)) return;
-      restarting = true;
-      clearInterval(timer2);
-      void ctx.fiber.restart().catch(() => {
-        restarting = false;
-      });
-    }, UPSTREAM_CONFLICT_POLL_MS);
-    return () => clearInterval(timer2);
-  }, "dsh-desktop-remote suspended retry");
-}
-function upstreamRemoteActive(ctx) {
-  if (UPSTREAM_REMOTE_SERVICES.some((service) => ctx.get(service, false) !== void 0)) return true;
-  const loader = ctx.get("loader", false);
-  if (typeof loader?.entries !== "function") return false;
-  for (const entry of loader.entries()) {
-    if (!isUpstreamRemoteEntry(entry)) continue;
-    const state = entry.fiber?.state;
-    if (state !== void 0 && state <= LIVE_FIBER_MAX_STATE) return true;
-  }
-  return false;
-}
-function isUpstreamRemoteEntry(entry) {
-  return UPSTREAM_REMOTE_NAMES.includes(entry.options.name) && !(entry.disabled ?? entry.options.disabled ?? false) && entry.options.config?.enabled !== false;
 }
 function readEntryConfig(entry) {
   if (entry === void 0) return {};

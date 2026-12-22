@@ -2,6 +2,22 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.0-beta.4 — 2026-12-22
+
+> 测试版：npm `beta` dist-tag；`0.3.0-beta.3` 的运行时修复沿用，本版撤回其中的插件间识别逻辑。
+
+### 中文
+
+- 移除对其他 Remote 插件的自动识别、让路和状态提示：不再读取任何具体插件的服务名或 Loader 条目，不因其他插件而停用自己的 Host runtime。本插件与其它插件完全独立运行，也不读取、停用或改写它们的配置和实例。
+- 多个插件在同一 profile 启用时，通过 `TypertGatewaySwitch` 仅恢复自己仍持有的 Gateway 方法；后安装的包装保持在外层，按装载顺序卸载也不会误删另一插件的包装。
+- 保留 `0.3.0-beta.3` 的冷启动修复：npm 安装版运行时自包含，bundle patch 正确注入 `webServer`，Remote 状态条和 Remote DSH 入口可正常使用。
+
+### English
+
+- Remove automatic detection, yielding, and conflict status for other Remote plugins: this plugin no longer reads another plugin's service names or Loader entries and no longer stops its own Host runtime because of another plugin. It runs independently and never reads, disables, or rewrites another plugin's configuration or instance.
+- When several plugins share a profile, `TypertGatewaySwitch` restores only Gateway methods it still owns; a later wrapper stays outside, and out-of-order disposal cannot remove another plugin's wrapper.
+- Keep the beta.3 cold-start fix: the npm-installed runtime is self-contained and its bundle patch injects `webServer`, so the Remote status strip and Remote DSH entry work.
+
 ## 0.3.0-beta.3 — 2026-12-22
 
 > 测试版：npm `beta` dist-tag；修复 `0.3.0-beta.2` npm 安装在冷启动时没有远程状态条、Remote DSH 按钮变灰的问题。

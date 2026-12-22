@@ -94,20 +94,6 @@ interface LoaderLike {
   locate?(fiber?: unknown): string | undefined
 }
 
-/** How often a paused/suspended plugin re-checks upstream Gateway ownership. */
-const UPSTREAM_CONFLICT_POLL_MS = 1_500
-
-/**
- * Upstream assemblies that own the same Harness Gateway when active. 0.6.x
- * renamed its services to dsHarnessRemote/dsHarnessRemoteClient; keep the old
- * names for older installs and detect both without touching the other plugin.
- */
-const UPSTREAM_REMOTE_NAMES = ['ds-harness-remote', 'dsh-remote'] as const
-const UPSTREAM_REMOTE_SERVICES = ['dshRemote', 'dshRemoteClient', 'dsHarnessRemote', 'dsHarnessRemoteClient'] as const
-
-/** Active Cordis fiber states: PENDING, LOADING and ACTIVE. */
-const LIVE_FIBER_MAX_STATE = 2
-
 interface DshWebServerPortLike {
   port?: number
 }
@@ -141,12 +127,9 @@ export function apply(ctx: Context, entry: EntryConfig | ConfigShape | undefined
   // control plane and `/remote` account commands. Desktop
   // profiles still wait for one complete official Harness carrier.
   //
-  // Other Remote plugins (for example upstream `ds-harness-remote`) may be
-  // enabled in the same profile. Only one plugin may route the shared Harness
-  // Gateway, so while one of them is actually running this plugin keeps its
-  // footer entry and control route but leaves its Host runtime stopped; it
-  // resumes automatically once the other plugin goes away. Merely configured
-  // upstream rows (no live fiber) do not block this plugin.
+  // Gateway wrappers compose cooperatively and restore only methods they still
+  // own, so independent plugins may be enabled in the same profile without
+  // this plugin identifying or managing any other plugin.
   const activateWhenCarrierReady = (runtimeContext: Context): void | Promise<void> => {
     const gateway = runtimeContext.get('typertGateway') as TypertGatewayLike
     const connection = runtimeContext.get('connection') as HostConnectionHandle | undefined
@@ -169,9 +152,6 @@ export function apply(ctx: Context, entry: EntryConfig | ConfigShape | undefined
       await disposePendingControl?.()
       disposePendingControl = undefined
       await activate(activeContext, readConfig, entryId, tuiBinding, ctx)
-    }
-    if (upstreamRemoteActive(runtimeContext)) {
-      return activateSuspended(runtimeContext, readConfig, entryId)
     }
     if (
       tuiCommandsAvailable
@@ -200,12 +180,6 @@ async function activate(
   const settingsBinding = await createSettingsBinding(ctx, settings, readConfig, entryId)
   const connection = ctx.get('connection') as HostConnectionHandle | undefined
   const webServer = ctx.get('webServer') as HostWebServerLike | undefined
-  // Settings registration may yield while another Remote plugin starts. Never
-  // capture the shared Gateway after it has become the active owner.
-  if (upstreamRemoteActive(ctx)) {
-    await activateSuspended(ctx, readConfig, entryId)
-    return
-  }
   // Reads resolve through the binding so the ≤0.1.6 scope's user layer (not the
   // raw composition seed) is honored; the rc.1 binding reads the live Config.
   const resolvedConfig = resolveConfig(settingsBinding?.get() ?? readConfig())
@@ -419,97 +393,6 @@ async function activate(
     }
     return closeRuntime
   }, 'dsh-desktop-remote lifecycle')
-
-  let suspendStarted = false
-  const suspendForUpstream = (): void => {
-    if (closed || suspendStarted) return
-    suspendStarted = true
-    logger.warn('Remote Host paused because another Remote plugin owns the Harness Gateway; it resumes automatically when that plugin stops.', {
-      code: 'LAN_GATEWAY_CONFLICT',
-    })
-    // Release only our own Gateway authority, Host and control route. The
-    // footer entry survives the restart: the suspended activation re-registers
-    // a control route with the conflict notice instead of removing the plugin.
-    void closeRuntime().catch(() => undefined).finally(() => {
-      void ctx.fiber.restart().catch(() => { suspendStarted = false })
-    })
-  }
-  // A running upstream plugin publishes one of these services. The Loader
-  // monitor below also covers an upstream that is still starting.
-  for (const service of UPSTREAM_REMOTE_SERVICES) {
-    ctx.inject([service], suspendForUpstream)
-  }
-  ctx.effect(() => {
-    const timer = setInterval(() => {
-      if (upstreamRemoteActive(ctx)) suspendForUpstream()
-    }, UPSTREAM_CONFLICT_POLL_MS)
-    return () => clearInterval(timer)
-  }, 'dsh-desktop-remote upstream ownership monitor')
-}
-
-/**
- * Keep this plugin mounted while another Remote plugin owns the shared Harness
- * Gateway: register only the settings/control shell, report the ownership
- * conflict to the client, and retry the full activation after upstream leaves.
- *
- * The plugin fiber stays alive, so the sidebar entry never disappears and does
- * not flash while the other plugin is being toggled.
- */
-async function activateSuspended(
-  ctx: Context,
-  readConfig: () => ConfigInput,
-  entryId: string,
-): Promise<void> {
-  const settings = ctx.get('settings') as SettingsServiceLike | undefined
-  const settingsBinding = await createSettingsBinding(ctx, settings, readConfig, entryId)
-  const connection = ctx.get('connection') as HostConnectionHandle | undefined
-  const webServer = ctx.get('webServer') as HostWebServerLike | undefined
-  if (connection !== undefined) {
-    ctx.effect(() => {
-      const control = new PluginControlRuntime(
-        resolveConfig(settingsBinding?.get() ?? readConfig()),
-        new IdentityStore().directory,
-        settingsBinding,
-        undefined,
-        undefined,
-      )
-      control.setStatusNotice('UPSTREAM_CONFLICT')
-      return control.register(connection, webServer)
-    }, 'dsh-desktop-remote suspended control')
-  }
-  ctx.effect(() => {
-    let restarting = false
-    const timer = setInterval(() => {
-      if (restarting || upstreamRemoteActive(ctx)) return
-      restarting = true
-      clearInterval(timer)
-      void ctx.fiber.restart().catch(() => { restarting = false })
-    }, UPSTREAM_CONFLICT_POLL_MS)
-    return () => clearInterval(timer)
-  }, 'dsh-desktop-remote suspended retry')
-}
-
-/** Whether another Remote plugin currently owns the shared Harness Gateway. */
-function upstreamRemoteActive(ctx: Context): boolean {
-  if (UPSTREAM_REMOTE_SERVICES.some(service => ctx.get(service, false) !== undefined)) return true
-  const loader = ctx.get('loader', false) as LoaderLike | undefined
-  if (typeof loader?.entries !== 'function') return false
-  for (const entry of loader.entries()) {
-    if (!isUpstreamRemoteEntry(entry)) continue
-    const state = entry.fiber?.state
-    if (state !== undefined && state <= LIVE_FIBER_MAX_STATE) return true
-  }
-  return false
-}
-
-/**
- * Configured upstream rows that are not mounted do not own the Gateway. This
- * keeps a crashed or deliberately disabled upstream from blocking this plugin.
- */
-function isUpstreamRemoteEntry(entry: LoaderEntryLike): boolean {
-  return UPSTREAM_REMOTE_NAMES.includes(entry.options.name as typeof UPSTREAM_REMOTE_NAMES[number])
-    && !(entry.disabled ?? entry.options.disabled ?? false)
-    && entry.options.config?.enabled !== false
 }
 
 /**

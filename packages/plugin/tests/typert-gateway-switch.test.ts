@@ -396,7 +396,7 @@ describe('TypertGatewaySwitch', () => {
       const second = shape === 'second-switch' ? new TypertGatewaySwitch(gateway) : undefined
       second?.install()
       if (shape === 'legacy-wrapper-after') {
-        // Match the installed upstream 0.6.9 wrapper's arity-based local path.
+        // Match an existing rest-argument wrapper that preserves Function.length.
         const captured = gateway.openWireStream
         const rc1 = captured.length >= 5
         gateway.openWireStream = (...args: Parameters<typeof nativeOpen>) => rc1

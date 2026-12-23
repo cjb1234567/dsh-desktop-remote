@@ -114256,7 +114256,7 @@ function normalizeServerUrl(value) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.1";
+var PLUGIN_VERSION = "0.3.2-beta.1";
 
 // src/server-api.ts
 var TERMINAL_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -129989,7 +129989,7 @@ async function activate(ctx, readConfig, entryId, tuiBinding, ownerContext = ctx
   const PeerConstructor = typeof connectionExports.Peer === "function" ? connectionExports.Peer : connectionExports.OperatorPeer;
   let createOwnerPeer;
   if (typeof connection?.createPeer === "function") {
-    createOwnerPeer = () => connection.createPeer({ principal: { kind: "owner" }, interactions: "none" });
+    createOwnerPeer = () => connection.createPeer({ principal: { kind: "owner" }, interactions: "answer" });
   } else if (typeof PeerConstructor === "function") {
     createOwnerPeer = () => new PeerConstructor(ctx, { principal: { kind: "owner" } });
   }

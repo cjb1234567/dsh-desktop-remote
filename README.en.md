@@ -28,7 +28,7 @@ Earlier plugin names are not aliases: remove any earlier installation through it
 
 ## Release channels
 
-`0.2.1` is the current **`latest`** release and adds CodeX and ACP agent workspaces. Install the unversioned package name (or the GitHub tag `v0.2.1`) on both computers and keep the same version on each side. npm's **`beta`** tag carries prerelease builds for testing.
+`0.3.1` is the current stable **`latest`** release. The **`beta`** tag carries prerelease builds for testing; the current beta is `0.3.2-beta.1`. Keep the same plugin version on both computers. Beta builds are not interoperable with `0.2.x` plugins.
 
 ## Features
 

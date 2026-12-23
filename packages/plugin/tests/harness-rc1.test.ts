@@ -48,4 +48,33 @@ describe('Harness RC.1 authenticated carrier', () => {
       switching.restore()
     } finally { await ctx.fiber.dispose() }
   })
+
+  it('requires the per-connection owner Peer to allow the forwarded-event stream', async () => {
+    const ctx = new Context()
+    try {
+      await ctx.plugin(Registry).await()
+      await ctx.plugin(RemoteAccess).await()
+      await ctx.plugin(Gateway).await()
+      const gateway = ctx.get('typertGateway') as Gateway
+      gateway.registerRemoteEvents(async function* (signal) {
+        if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }))
+      }, { home: '/fixture' })
+      const control = new AbortController()
+      const switching = new TypertGatewaySwitch(gateway as unknown as TypertGatewayLike)
+      // Host tunnel connections must receive a Peer that permits interactions.
+      // A Peer created with interactions 'none' cannot open `$events` on the
+      // 0.3 Gateway, which strands every remote page in the Connection
+      // controller's endless reconnect loop while the transport stays up.
+      const silent = new Peer(ctx, { principal: { kind: 'owner' }, interactions: 'none' })
+      await expect(switching.local(silent).open('$events', { args: {} }, control.signal))
+        .rejects.toMatchObject({ code: 'gateway/interactions-forbidden' })
+      const answering = new Peer(ctx, { principal: { kind: 'owner' } })
+      const stream = (await switching.local(answering).open('$events', { args: {} }, control.signal))[Symbol.asyncIterator]()
+      expect((await stream.next()).value).toMatchObject({ type: 'ready', host: { home: '/fixture' } })
+      await stream.return?.()
+      await answering.dispose()
+      await silent.dispose()
+      control.abort()
+    } finally { await ctx.fiber.dispose() }
+  })
 })

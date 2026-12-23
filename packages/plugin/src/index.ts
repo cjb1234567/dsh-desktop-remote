@@ -209,13 +209,19 @@ async function activate(
   // Prefer the public connection helper (0.3+), which returns a Peer tied to
   // the running Host's implementation. The bundled constructor remains as a
   // fallback for TUI profiles without a browser `connection` service.
+  // The Peer must allow interactions: DSH 0.3+ Gateways reject opening
+  // `$events` (and answering `$events/result`) on a Peer whose interactions
+  // are 'none', which otherwise strands every remote page in the Client
+  // ConnectionController's endless reconnect loop. 'answer' matches the
+  // bundled Peer's default and the official desktop client semantics; the
+  // Gateway still pins each event stream and its results to this exact Peer.
   const connectionExports = DshConnection as Record<string, unknown>
   const PeerConstructor = (typeof connectionExports.Peer === 'function'
     ? connectionExports.Peer
     : connectionExports.OperatorPeer) as (new (ctx: Context, options?: unknown) => { dispose(): unknown }) | undefined
   let createOwnerPeer: (() => { dispose?: () => unknown } | undefined) | undefined
   if (typeof connection?.createPeer === 'function') {
-    createOwnerPeer = () => connection.createPeer!({ principal: { kind: 'owner' as const }, interactions: 'none' })
+    createOwnerPeer = () => connection.createPeer!({ principal: { kind: 'owner' as const }, interactions: 'answer' })
   } else if (typeof PeerConstructor === 'function') {
     createOwnerPeer = () => new PeerConstructor!(ctx, { principal: { kind: 'owner' } })
   }

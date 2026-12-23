@@ -2,9 +2,9 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
-## 0.3.2-beta.1 — 2026-12-23
+## 0.3.2 — 2026-12-23
 
-> 测试版 / Beta prerelease：npm `beta` dist-tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。
+> 正式版 / Stable release：npm `latest` dist-tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。
 
 ### 中文
 
@@ -13,6 +13,18 @@
 ### English
 
 - Fix DSH 0.3 remote Host owner Peers being created with `interactions: 'none'`, which caused the Gateway to reject the native `$events` stream and left remote workspaces stuck on “Reconnecting”. Use `interactions: 'answer'` and add a DSH 0.3 Gateway regression test.
+
+## 0.3.2-beta.1 — 2026-12-23
+
+> 测试版 / Beta prerelease：npm `beta` dist-tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。
+
+### 中文
+
+- 修复 DSH 0.3 远程 Host owner Peer 交互权限错误，导致原生 `$events` 事件流被 Gateway 拒绝、远程工作区持续重连的问题。
+
+### English
+
+- Fix the DSH 0.3 remote Host owner Peer interaction setting that caused the Gateway to reject its native `$events` stream and the remote workspace to keep reconnecting.
 
 ## 0.3.1 — 2026-12-22
 

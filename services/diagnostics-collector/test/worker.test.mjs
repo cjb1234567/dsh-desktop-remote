@@ -197,6 +197,21 @@ test('health endpoint and authentication/schema guards', async () => {
   assert.equal(db.rows.length, 0)
 })
 
+test('admin page is static, secure by default, and delegates data access to authenticated APIs', async () => {
+  const page = await worker.fetch(new Request('https://collector.example/admin'), env())
+  assert.equal(page.status, 200)
+  assert.match(page.headers.get('content-type') ?? '', /^text\/html/)
+  assert.equal(page.headers.get('x-frame-options'), 'DENY')
+  assert.match(page.headers.get('content-security-policy') ?? '', /default-src 'none'/)
+  assert.match(page.headers.get('content-security-policy') ?? '', /connect-src 'self'/)
+  const html = await page.text()
+  assert.match(html, /DSH 诊断管理台/)
+  assert.match(html, /\/admin\/feedback/)
+  assert.match(html, /\/admin\/batches/)
+  assert.doesNotMatch(html, new RegExp(UPLOAD_TOKEN))
+  assert.doesNotMatch(html, new RegExp(ADMIN_TOKEN))
+})
+
 test('authenticated upload stores one sanitized row without retaining extra fields', async () => {
   const db = new FakeD1()
   const e = env(db)

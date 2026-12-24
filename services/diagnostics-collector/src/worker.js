@@ -4,6 +4,7 @@
  * Routes:
  *   POST /upload         authenticated JSON batch ingestion (Bearer UPLOAD_TOKEN)
  *   POST /feedback       authenticated feedback + optional diagnostics (Bearer UPLOAD_TOKEN)
+ *   GET  /admin          static admin console (token entered in the page)
  *   GET  /admin/batches  bounded recent-batch inspection (Bearer ADMIN_TOKEN)
  *   GET  /admin/feedback bounded recent-feedback inspection (Bearer ADMIN_TOKEN)
  *   GET  /health         liveness probe (no data)
@@ -12,6 +13,8 @@
  * rows when payload bytes exceed MAX_STORAGE_BYTES. D1 does not do either
  * automatically. No raw diagnostics or credentials are written to Worker logs.
  */
+
+import { ADMIN_PAGE_HTML } from './admin-page.js'
 
 const MAX_BODY_BYTES = 512 * 1024
 const MAX_ENTRIES = 200
@@ -30,6 +33,20 @@ export default {
     const url = new URL(request.url)
     if (request.method === 'GET' && url.pathname === '/health') {
       return json({ ok: true })
+    }
+    if ((url.pathname === '/admin' || url.pathname === '/admin/') && request.method === 'GET') {
+      return new Response(ADMIN_PAGE_HTML, {
+        status: 200,
+        headers: {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          'x-content-type-options': 'nosniff',
+          'x-frame-options': 'DENY',
+          'referrer-policy': 'no-referrer',
+          'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+        },
+      })
     }
     if (url.pathname === '/upload') {
       if (request.method !== 'POST') return json({ error: 'method_not_allowed' }, 405, { allow: 'POST' })

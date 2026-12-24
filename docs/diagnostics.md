@@ -70,7 +70,7 @@ DSH Desktop Remote 提供两种客户端诊断日志获取方式：在插件设�
 - 提交后，反馈文本与（勾选时的）最近最多 200 条诊断条目、最多 64 KiB 正文一起作为一个包，通过本机 Host 直接 HTTPS POST 到收集端的 `/feedback`（由 `diagnostics.uploadUrl` 推导：将末尾 `/upload` 替换为 `/feedback`），不会发送到远程 Host；
 - 成功会关闭表单并显示提交成功；失败显示错误码，已填写的文字保留以便重试。
 
-`/feedback` 使用与 `/upload` 相同的 `UPLOAD_TOKEN` Bearer 鉴权。收集端将反馈与诊断存到 D1 `feedback` 表并返回 `{ ok: true, diagnosticCount }`；管理员可通过 `GET /admin/feedback`（`ADMIN_TOKEN`）查看。收集端默认按 14 天清理反馈并保留最近最多 1000 条。反馈文本是用户主动提交的内容，可能包含用户写入的个人或项目信息，提交前请留意。
+`/feedback` 使用与 `/upload` 相同的 `UPLOAD_TOKEN` Bearer 鉴权。收集端将反馈与诊断存到 D1 `feedback` 表并返回 `{ ok: true, diagnosticCount }`；管理员可打开 `https://dsh-diag-collector.chenjinbo123.workers.dev/admin`（输入 `.env.development` 中的 `DIAGNOSTICS_ADMIN_TOKEN`）浏览，或通过 `GET /admin/feedback`（`ADMIN_TOKEN`）查看。收集端默认按 14 天清理反馈并保留最近最多 1000 条。反馈文本是用户主动提交的内容，可能包含用户写入的个人或项目信息，提交前请留意。
 
 ## 手动导出内容
 

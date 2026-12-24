@@ -20,6 +20,7 @@
 - `POST /feedback`：同一 `UPLOAD_TOKEN` 鉴权；校验 `message`（1–4000 字符）与 `includeDiagnostics`。勾选时最多同时保存 200 条诊断日志（正文总计 ≤64 KiB），未勾选时只保存反馈文本；两者作为一行写入 `feedback` 表，可供管理接口查看。
 - `GET /admin/batches?limit=20&before=<id>`：要求 `Authorization: Bearer <ADMIN_TOKEN>`，返回最近的原始批次和分页游标。
 - `GET /admin/feedback?limit=20&before=<id>`：要求同一 `ADMIN_TOKEN`，返回最近反馈、反馈文本、可选诊断条数及条目。
+- `GET /admin`：静态管理控制台，页面不内置令牌；开发者输入 `DIAGNOSTICS_ADMIN_TOKEN` 后，可在同一页面查看反馈、随附诊断和日志批次，令牌仅保存在当前标签页的 sessionStorage。
 - `GET /health`：无数据探活接口。
 - **D1 不会自动过期数据**。Worker 每日 UTC 03:17 执行一次清理：删除早于 `RETENTION_DAYS`（默认 14 天）的批次和反馈；批次按 `MAX_STORAGE_BYTES`（默认 3,500,000,000 字节，即 3.5 GB）删除最旧行，反馈额外保留最近 1000 条。D1 免费套餐总存储 5 GB；保留约 1.5 GB 余量给索引和 D1 自身开销。
 - 凭据：`UPLOAD_TOKEN` 供客户端上传，`ADMIN_TOKEN` 供管理员读取，二者是 Worker secret，分开配置；Cloudflare API Token 只用于 Wrangler 部署，不能写入插件或 Worker。
@@ -129,6 +130,8 @@ npx --yes wrangler@4 deploy
 3. 退出终端或清除会话环境变量；不要把 `$env:CLOUDFLARE_API_TOKEN` 持久化保存。
 
 ## 查看和管理日志
+
+浏览器管理页：<https://dsh-diag-collector.chenjinbo123.workers.dev/admin>。在页面输入 `.env.development` 中的 `DIAGNOSTICS_ADMIN_TOKEN` 后即可查看问题反馈（含随附诊断条目）和手动上传的日志批次，支持刷新与分页加载；关闭标签页后令牌自动清除。页面静态文件不含任何令牌，日志内容按纯文本渲染。
 
 通过 Worker 管理接口读取（推荐用于临时查看）：
 

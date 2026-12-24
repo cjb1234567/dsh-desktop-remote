@@ -2,7 +2,8 @@
 /**
  * Read the one-time full-access Cloudflare token from KeePassXC through its CLI
  * in memory, use it to create a least-privilege project token, and write ONLY
- * the restricted token to the repository's gitignored `.env`.
+ * the restricted token to the repository's gitignored development env file
+ * `.env.development` (never included in the plugin package).
  *
  * The full-access token is never written to any file, environment variable,
  * command argument, log, or stdout. Only the KeePassXC database path, optional
@@ -25,7 +26,7 @@ import { promisify } from 'node:util'
 const execFileAsync = promisify(execFile)
 const scriptsDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(scriptsDir, '../../..')
-const projectEnvPath = resolve(repoRoot, '.env')
+const projectEnvPath = resolve(repoRoot, '.env.development')
 const apiBase = 'https://api.cloudflare.com/client/v4'
 const TOKEN_NAME = 'dsh-diag-collector-deploy'
 const options = parseArguments(process.argv.slice(2))

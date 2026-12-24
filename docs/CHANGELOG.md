@@ -2,6 +2,20 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.3-beta.2 — 2026-12-24
+
+> 测试版 / Beta prerelease：npm `beta` dist-tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级；测试版不会改动 `latest` 稳定版。
+
+### 中文
+
+- 修复打包插件没有默认反馈/日志收集配置、点击提交反馈时提示“尚未配置反馈收集地址”的问题：发布包内置默认收集地址和共享客户端上传令牌，手动上传日志与问题反馈开箱可用；共享令牌只能提交数据，不能读取日志或管理收集端。自定义收集地址时不会携带内置共享令牌。
+- 将本地开发环境文件改名为 `.env.development`，明确仅用于开发/运维，并确认不会进入插件包（其中管理令牌和 Cloudflare 部署凭据不随插件发布）。
+
+### English
+
+- Fix the packaged plugin lacking default feedback/log collector configuration (which showed “feedback collector is not configured” on submit): ship a built-in collector URL and shared client upload token so manual log upload and feedback work out of the box. The shared token can only submit data, never read logs or administer the collector; it is not sent to a custom collector URL.
+- Rename the local development environment file to `.env.development` to mark it as development/operations-only and keep it out of the plugin package (admin and Cloudflare deployment credentials are never shipped).
+
 ## 0.3.3-beta.1 — 2026-12-24
 
 > 测试版 / Beta prerelease：npm `beta` dist-tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级；测试版不会改动 `latest` 稳定版。

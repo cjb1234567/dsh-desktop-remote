@@ -5,6 +5,7 @@ import type { Volatile, VolatileSnapshot } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
 import { z } from 'zod'
 import { isAllowedDiagnosticsUploadUrl } from './diagnostics.js'
+import { DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN, DEFAULT_DIAGNOSTICS_UPLOAD_URL } from './diagnostics-defaults.js'
 
 export const DEFAULT_REMOTE_SERVER_URL = 'https://dsh.r2049.cn'
 
@@ -37,11 +38,11 @@ export interface Config {
    */
   rotatePinnedPeerKey?: boolean
   logLevel?: 'debug' | 'info' | 'warn' | 'error'
-  /** Bounded client diagnostics: local export and explicit manual upload to a developer log collector. */
+  /** Bounded client diagnostics: local export and explicit manual upload to the built-in or a custom log collector. */
   diagnostics?: {
-    /** Developer-owned HTTPS log collector endpoint. */
+    /** HTTPS log collector endpoint. Defaults to the packaged collector. */
     uploadUrl?: string
-    /** Optional bearer token for a private collector; never included in exported logs. */
+    /** Shared client upload token; never included in exported logs or the admin API. */
     uploadToken?: string
   }
   reconnect?: boolean | {
@@ -106,8 +107,8 @@ export interface ResolvedConfig {
   rotatePinnedPeerKey: boolean
   logLevel: 'debug' | 'info' | 'warn' | 'error'
   diagnostics: {
-    uploadUrl?: string
-    uploadToken?: string
+    uploadUrl: string
+    uploadToken: string
   }
   reconnect: {
     enabled: boolean
@@ -278,6 +279,14 @@ const configSchema = z.object({
   acp: z.object({ enabled:z.boolean().optional(), backends:z.array(z.object({ id:z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,31}$/i), enabled:z.boolean().optional(), command:z.string().trim().min(1).max(4096).optional(), args:z.array(z.string().max(4096)).max(32).optional(), cwd:z.string().max(4096).optional() }).strict()).max(12).optional(), backend:z.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,31}$/i).optional(), command:z.string().trim().min(1).max(4096).optional(), args:z.array(z.string().max(4096)).max(32).optional(), cwd:z.string().max(4096).optional() }).strict().optional(),
 }).strict()
 
+function resolveDiagnosticsConfig(input: Config['diagnostics']): ResolvedConfig['diagnostics'] {
+  const uploadUrl = input?.uploadUrl ?? DEFAULT_DIAGNOSTICS_UPLOAD_URL
+  let uploadToken = input?.uploadToken ?? (input?.uploadUrl === undefined ? DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN : '')
+  // Never hand the built-in shared upload token to a custom collector URL.
+  if (uploadUrl !== DEFAULT_DIAGNOSTICS_UPLOAD_URL && uploadToken === DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN) uploadToken = ''
+  return { uploadUrl, uploadToken }
+}
+
 export function resolveConfig(input: ConfigInput = {}, env: NodeJS.ProcessEnv = process.env): ResolvedConfig {
   const parsed = configSchema.parse(input)
   const configuredCursorBackend = parsed.acp?.backends?.find(item => item.id === 'cursor')
@@ -320,10 +329,7 @@ export function resolveConfig(input: ConfigInput = {}, env: NodeJS.ProcessEnv = 
     forceRelay: parsed.forceRelay ?? false,
     rotatePinnedPeerKey: parsed.rotatePinnedPeerKey ?? false,
     logLevel: parsed.logLevel ?? 'info',
-    diagnostics: {
-      ...(parsed.diagnostics?.uploadUrl ? { uploadUrl: parsed.diagnostics.uploadUrl } : {}),
-      ...(parsed.diagnostics?.uploadToken ? { uploadToken: parsed.diagnostics.uploadToken } : {}),
-    },
+    diagnostics: resolveDiagnosticsConfig(parsed.diagnostics),
     reconnect: {
       enabled: parsed.reconnect !== false,
       initialDelayMs,

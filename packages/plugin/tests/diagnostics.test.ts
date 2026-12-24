@@ -6,6 +6,7 @@ import {
   DiagnosticsUploader,
   isAllowedDiagnosticsUploadUrl,
 } from '../src/diagnostics.js'
+import { DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN, DEFAULT_DIAGNOSTICS_UPLOAD_URL } from '../src/diagnostics-defaults.js'
 import { SafeLogger } from '../src/logging.js'
 
 const cleanups: Array<() => void> = []
@@ -116,6 +117,17 @@ describe('client diagnostics', () => {
     expect(() => resolveConfig({ diagnostics: { uploadUrl: 'http://example.com/ingest' } })).toThrow()
     expect(resolveConfig({ diagnostics: { uploadUrl: 'https://logs.example.com/ingest' } }).diagnostics).toEqual({
       uploadUrl: 'https://logs.example.com/ingest',
+      uploadToken: '',
+    })
+    expect(resolveConfig({}).diagnostics).toEqual({
+      uploadUrl: DEFAULT_DIAGNOSTICS_UPLOAD_URL,
+      uploadToken: DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN,
+    })
+    expect(resolveConfig({
+      diagnostics: { uploadUrl: 'https://other.example.com/upload', uploadToken: DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN },
+    }).diagnostics).toEqual({
+      uploadUrl: 'https://other.example.com/upload',
+      uploadToken: '',
     })
   })
 

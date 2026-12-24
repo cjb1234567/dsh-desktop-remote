@@ -6,8 +6,8 @@ DSH Desktop Remote 提供两种客户端诊断日志获取方式：在插件设�
 
 打开 DSH 的插件设置页（**设置 → 插件 → DSH Desktop Remote**），底部「诊断日志」卡片提供：
 
-- **日志收集地址**（`diagnostics.uploadUrl`）：开发者提供的 HTTPS 接收地址。留空时无法上传。
-- **上传令牌（可选）**（`diagnostics.uploadToken`）：收集服务要求鉴权时使用的 Bearer token；随配置保存在本机 profile 中，不写入导出的报告或诊断日志。
+- **日志收集地址**（`diagnostics.uploadUrl`）：打包后的插件内置开发者收集服务的 HTTPS 地址，开箱即可用于手动上传和问题反馈；也允许改成自建收集端。
+- **上传令牌**（`diagnostics.uploadToken`）：内置的是共享客户端上传令牌（`UPLOAD_TOKEN`），随公开插件包发布，只能提交批次/反馈，不能读取已有数据或管理 Cloudflare；也允许改成自建收集端的令牌。上传令牌不会写入导出的报告或诊断日志。
 - **保存** 按钮：保存收集地址和上传令牌。
 - **上传日志** 按钮：把当前尚未上传的本机缓冲条目发送到收集地址，并显示上传结果（成功条数或错误码）；没有新日志时提示无需上传。点击前若地址/令牌有改动会先保存。
 - **导出诊断日志** 按钮：下载 `dsh-desktop-remote-diagnostics-<timestamp>.json`。导出不依赖网络或远端连接，在离线或卡在重连时仍可使用。
@@ -55,15 +55,15 @@ DSH Desktop Remote 提供两种客户端诊断日志获取方式：在插件设�
 
 ### 收集端由谁提供
 
-本仓库不包含公开的日志收集服务，也没有内置默认接收地址。开发者需要自行部署接收端，然后把其 HTTPS 地址填入插件设置（或作为该版本的默认 `diagnostics.uploadUrl`）；可以部署为 Cloudflare Worker、Vercel/Netlify Function、自建轻量 HTTP 服务或任意对象存储网关，按上面的 JSON 协议接收并保存请求体。
+发布包默认指向本仓库部署的 Cloudflare Worker + D1 收集端，并内置一个共享客户端上传令牌，因此手动上传日志和问题反馈无需用户额外配置。共享令牌随公开插件包发布，仅用于限制随机扫描/误传，不能视为保密凭据或读取凭据；`ADMIN_TOKEN`、Cloudflare 部署令牌和开发环境文件（`.env.development`）均不会进入插件包。如果使用自建收集端，只需在插件设置中覆盖地址和令牌；也可以通过 Cloudflare Worker、Vercel/Netlify Function、自建轻量 HTTP 服务或对象存储网关按上面的 JSON 协议接收并保存请求体。
 
 **GitHub 本身不是匿名的日志收集端**：创建 GitHub Issue、Gist 或仓库文件的 API 都需要凭据，不能把具有仓库写权限的 GitHub token 直接嵌入公开插件（会被提取并滥用）。若希望日志进入 GitHub，推荐让开发者自己的 HTTPS 接收端持有 GitHub token，由接收端把日志写入私有仓库 Issue、Gist 或对象存储；客户端只配置接收端 URL 和可选的接收端令牌。
 
-本仓库提供了可直接部署的 Cloudflare Worker + D1 收集端实现，位于 `services/diagnostics-collector/`，包含建表迁移、鉴权上传、只读管理接口、每日按天数/总大小清理和部署说明；部署后把 Worker 的 `/upload` 地址与 `UPLOAD_TOKEN` 填入插件设置即可。完整步骤见 [诊断日志收集端说明](<../services/diagnostics-collector/README.md>)。
+本仓库提供了可直接部署的 Cloudflare Worker + D1 收集端实现，位于 `services/diagnostics-collector/`，包含建表迁移、鉴权上传、用户反馈、只读管理接口、每日按天数/总大小清理和部署说明。打包的插件已默认配置本仓库当前部署的 `/upload` 地址和共享 `UPLOAD_TOKEN`；自行重新部署收集端时，把新的 `/upload` 地址与 `UPLOAD_TOKEN` 填入插件设置即可。完整步骤见 [诊断日志收集端说明](<../services/diagnostics-collector/README.md>)。
 
 ## 问题反馈
 
-「Remote DSH」面板标题的“欢迎 Star”链接右侧提供**问题反馈**按钮。点击后弹出表单：
+「Remote DSH」面板标题的“欢迎 Star”链接右侧提供**问题反馈**按钮。打包的插件默认已带收集地址与共享上传令牌，无需用户先配置；点击后弹出表单：
 
 - 填写遇到的问题或意见（最多 4000 字）；
 - **同时上传诊断日志**默认勾选；可取消，取消后只提交反馈文本；

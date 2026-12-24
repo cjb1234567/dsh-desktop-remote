@@ -480,10 +480,7 @@ export class PluginControlRuntime {
     try {
       next = resolveConfig({
         ...current,
-        diagnostics: {
-          ...(uploadUrl ? { uploadUrl } : {}),
-          ...(uploadToken ? { uploadToken } : {}),
-        },
+        diagnostics: { uploadUrl, uploadToken },
       })
     } catch {
       // Schema errors may echo the input; never return raw collector credentials.
@@ -714,8 +711,8 @@ function editableConfig(config: ResolvedConfig): Config {
     forceRelay: config.forceRelay,
     logLevel: config.logLevel,
     diagnostics: {
-      ...(config.diagnostics.uploadUrl ? { uploadUrl: config.diagnostics.uploadUrl } : {}),
-      ...(config.diagnostics.uploadToken ? { uploadToken: config.diagnostics.uploadToken } : {}),
+      uploadUrl: config.diagnostics.uploadUrl,
+      uploadToken: config.diagnostics.uploadToken,
     },
     reconnect: config.reconnect.enabled
       ? {

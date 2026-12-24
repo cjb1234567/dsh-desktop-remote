@@ -28,7 +28,7 @@ Earlier plugin names are not aliases: remove any earlier installation through it
 
 ## Release channels
 
-`0.3.2` is the current stable **`latest`** release. The **`beta`** tag carries prerelease builds for testing; the current beta is `0.3.3-beta.1`. Keep the same plugin version on both computers. `0.2.x` plugins are not interoperable with `0.3.x` releases.
+`0.3.2` is the current stable **`latest`** release. The **`beta`** tag carries prerelease builds for testing; the current beta is `0.3.3-beta.2`. Keep the same plugin version on both computers. `0.2.x` plugins are not interoperable with `0.3.x` releases.
 
 ## Features
 
@@ -96,7 +96,7 @@ The connection URL imports plugin settings; it is **not a remote website to open
 
 ## Diagnostics logs
 
-The plugin settings page includes a **Diagnostics logs** card. Enter a developer collector URL (`diagnostics.uploadUrl`, optional bearer token) and click **Upload logs** to send new bounded, redacted diagnostics directly over HTTPS to that collector—never to the paired Remote Host. This version does not upload in the background. **Export diagnostics** downloads a JSON report locally, even while disconnected or stuck reconnecting. A **Feedback** button after the Star link in the Remote DSH panel lets users submit a problem or suggestion with recent diagnostics attached by default. See [client diagnostics](<docs/diagnostics.md>) for the upload protocol, feedback flow, collection limits and privacy boundaries.
+The plugin settings page includes a **Diagnostics logs** card. The packaged plugin ships with a developer collector URL (`diagnostics.uploadUrl`) and shared client upload token suited for manual upload and feedback; click **Upload logs** to send new bounded, redacted diagnostics directly over HTTPS to that collector—never to the paired Remote Host. The settings can override the URL/token for a custom collector. This version does not upload in the background. **Export diagnostics** downloads a JSON report locally, even while disconnected or stuck reconnecting. A **Feedback** button after the Star link in the Remote DSH panel lets users submit a problem or suggestion with recent diagnostics attached by default. See [client diagnostics](<docs/diagnostics.md>) for the upload protocol, feedback flow, collection limits and privacy boundaries.
 
 ## Security
 

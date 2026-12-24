@@ -30,10 +30,11 @@
 
 ### 凭据边界（先读）
 
-- `cloudflare-full-access` **只用于一次性环境准备**：首次部署前生成长期凭据、首次创建 Worker；不要把它写进项目 `.env`、`.local/*`、临时文件、配置、脚本、日志、插件配置、Worker secret 或 `wrangler.toml`。
-- 长期使用的部署 token 由 `scripts/create-scoped-token.mjs` 通过 Cloudflare API 创建，权限只包含：`Workers Editor`（或旧名称 `Workers Scripts Edit`）、`D1 Edit` / API 名称 `D1 Write`、`Account Settings Read`，资源限定在单个 Cloudflare Account。它写入仓库根目录的 `.env`（已 `.gitignore`），不是 `.local` 临时文件。
-- 首次创建 Worker 需要产品级 Admin；full-access Token 只能由 KeePassXC CLI 在受信任父进程的**内存**中读取并直接注入本次子进程，不得写入任何文件。Worker 已创建后，后续部署、迁移与查询都使用 `.env` 中的受限 token。
+- `cloudflare-full-access` **只用于一次性环境准备**：首次部署前生成长期凭据、首次创建 Worker；不要把它写进项目 `.env.development`、`.local/*`、临时文件、配置、脚本、日志、插件配置、Worker secret 或 `wrangler.toml`。
+- 长期使用的部署 token 由 `scripts/create-scoped-token.mjs` 通过 Cloudflare API 创建，权限只包含：`Workers Editor`（或旧名称 `Workers Scripts Edit`）、`D1 Edit` / API 名称 `D1 Write`、`Account Settings Read`，资源限定在单个 Cloudflare Account。它写入仓库根目录的 `.env.development`（已 `.gitignore`），不是 `.local` 临时文件。
+- 首次创建 Worker 需要产品级 Admin；full-access Token 只能由 KeePassXC CLI 在受信任父进程的**内存**中读取并直接注入本次子进程，不得写入任何文件。Worker 已创建后，后续部署、迁移与查询都使用 `.env.development` 中的受限 token。
 - 若更换 Worker 名称或新建其它 Worker，才需要再次使用一次性准备令牌或提高权限。
+- 仓库根的 `.env.development` 是开发/运维环境专用文件，已被 Git 忽略且**不会进入 npm 包或插件构建产物**；其中的 Cloudflare 部署 token 与 `DIAGNOSTICS_ADMIN_TOKEN` 绝不可复制到插件源码或发布物。插件包只内置共享客户端收集地址与上传令牌（`packages/plugin/src/diagnostics-defaults.ts`），它们只能提交数据，不能读取日志或管理 Cloudflare。
 
 ### 0. 通过 KeePassXC CLI 在内存中取用 full-access token 并创建受限 token
 
@@ -51,13 +52,13 @@ node services/diagnostics-collector/scripts/create-scoped-token.mjs `
 
 1. 从 KeePassXC CLI 标准输出在内存中获取 full-access token，查询账号和 permission groups；
 2. 创建名为 `dsh-diag-collector-deploy` 的 user API token，只含 `Workers Editor/Workers Scripts Edit`、`D1 Edit`（API 名称 `D1 Write`）、`Account Settings Read`，资源只允许该 Cloudflare Account；
-3. 验证新 token，并把受限 token 写入仓库根目录 `.env` 的 `CLOUDFLARE_API_TOKEN`（同时写入 `CLOUDFLARE_ACCOUNT_ID`）；
-4. 不打印 full-access token；`.env` 已被 `.gitignore` 忽略，仅保存项目专用受限 token。
+3. 验证新 token，并把受限 token 写入仓库根目录 `.env.development` 的 `CLOUDFLARE_API_TOKEN`（同时写入 `CLOUDFLARE_ACCOUNT_ID`）；
+4. 不打印 full-access token；`.env.development` 已被 `.gitignore` 忽略，仅保存项目专用受限 token。
 
-把根 `.env` 中的受限 token 读入当前终端环境：
+把根 `.env.development` 中的受限 token 读入当前终端环境：
 
 ```powershell
-Get-Content ../../.env | ForEach-Object {
+Get-Content ../../.env.development | ForEach-Object {
   if ($_ -match '^(CLOUDFLARE_API_TOKEN|CLOUDFLARE_ACCOUNT_ID)=(.+)$') {
     Set-Item -Path "Env:$($Matches[1])" -Value $Matches[2].Trim()
   }
@@ -66,7 +67,7 @@ Get-Content ../../.env | ForEach-Object {
 
 ### 1. 确认账号与创建 D1/Worker
 
-使用 `.env` 中的受限 token：
+使用 `.env.development` 中的受限 token：
 
 ```powershell
 npx --yes wrangler@4 whoami
@@ -87,7 +88,7 @@ npx --yes wrangler@4 d1 migrations apply dsh_diagnostics --remote
 
 确认迁移 `0001_init.sql` 已应用。
 
-首次创建新 Worker 时，若受限 token 的 `Workers Editor` 被 Cloudflare 拒绝（官方当前要求新建 Worker 需要产品级 Admin），仅对此一次性步骤由受信任的父进程通过 KeePassXC CLI 在内存中读取 full-access token，并直接作为子进程环境变量传给 `wrangler deploy`；不得把该值写入文件或日志。随后切回 `.env` 的受限 token 重新执行一次部署以确认可用。已有 Worker 的后续部署不需要 full-access token。
+首次创建新 Worker 时，若受限 token 的 `Workers Editor` 被 Cloudflare 拒绝（官方当前要求新建 Worker 需要产品级 Admin），仅对此一次性步骤由受信任的父进程通过 KeePassXC CLI 在内存中读取 full-access token，并直接作为子进程环境变量传给 `wrangler deploy`；不得把该值写入文件或日志。随后切回 `.env.development` 的受限 token 重新执行一次部署以确认可用。已有 Worker 的后续部署不需要 full-access token。
 
 ### 2. 配置 Worker secrets
 

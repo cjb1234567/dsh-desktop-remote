@@ -113388,7 +113388,7 @@ function normalizeThemeNamespace(namespace) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.3-beta.1";
+var PLUGIN_VERSION = "0.3.3-beta.2";
 
 // src/diagnostics.ts
 var DIAGNOSTIC_ENTRY_LIMIT = 2e3;
@@ -114317,6 +114317,12 @@ var DEFAULT_LAN_PORT = 59290;
 
 // src/config.ts
 import s from "@deepseek-ai/schemastery";
+
+// src/diagnostics-defaults.ts
+var DEFAULT_DIAGNOSTICS_UPLOAD_URL = "https://dsh-diag-collector.chenjinbo123.workers.dev/upload";
+var DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN = "Fk1oTc1XCSn4BAnPxcxkFiQII4oLEv49koUXo762yoo";
+
+// src/config.ts
 var DEFAULT_REMOTE_SERVER_URL = "https://dsh.r2049.cn";
 var entryConfigSchema = s.object({
   enabled: s.boolean(),
@@ -114447,6 +114453,12 @@ var configSchema = external_exports2.object({
   }).strict().optional(),
   acp: external_exports2.object({ enabled: external_exports2.boolean().optional(), backends: external_exports2.array(external_exports2.object({ id: external_exports2.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,31}$/i), enabled: external_exports2.boolean().optional(), command: external_exports2.string().trim().min(1).max(4096).optional(), args: external_exports2.array(external_exports2.string().max(4096)).max(32).optional(), cwd: external_exports2.string().max(4096).optional() }).strict()).max(12).optional(), backend: external_exports2.string().trim().regex(/^[a-z0-9][a-z0-9._-]{0,31}$/i).optional(), command: external_exports2.string().trim().min(1).max(4096).optional(), args: external_exports2.array(external_exports2.string().max(4096)).max(32).optional(), cwd: external_exports2.string().max(4096).optional() }).strict().optional()
 }).strict();
+function resolveDiagnosticsConfig(input5) {
+  const uploadUrl = input5?.uploadUrl ?? DEFAULT_DIAGNOSTICS_UPLOAD_URL;
+  let uploadToken = input5?.uploadToken ?? (input5?.uploadUrl === void 0 ? DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN : "");
+  if (uploadUrl !== DEFAULT_DIAGNOSTICS_UPLOAD_URL && uploadToken === DEFAULT_DIAGNOSTICS_UPLOAD_TOKEN) uploadToken = "";
+  return { uploadUrl, uploadToken };
+}
 function resolveConfig2(input5 = {}, env = process.env) {
   const parsed = configSchema.parse(input5);
   const configuredCursorBackend = parsed.acp?.backends?.find((item) => item.id === "cursor");
@@ -114486,10 +114498,7 @@ function resolveConfig2(input5 = {}, env = process.env) {
     forceRelay: parsed.forceRelay ?? false,
     rotatePinnedPeerKey: parsed.rotatePinnedPeerKey ?? false,
     logLevel: parsed.logLevel ?? "info",
-    diagnostics: {
-      ...parsed.diagnostics?.uploadUrl ? { uploadUrl: parsed.diagnostics.uploadUrl } : {},
-      ...parsed.diagnostics?.uploadToken ? { uploadToken: parsed.diagnostics.uploadToken } : {}
-    },
+    diagnostics: resolveDiagnosticsConfig(parsed.diagnostics),
     reconnect: {
       enabled: parsed.reconnect !== false,
       initialDelayMs,
@@ -125624,10 +125633,7 @@ var PluginControlRuntime = class {
     try {
       next = resolveConfig2({
         ...current,
-        diagnostics: {
-          ...uploadUrl ? { uploadUrl } : {},
-          ...uploadToken ? { uploadToken } : {}
-        }
+        diagnostics: { uploadUrl, uploadToken }
       });
     } catch {
       throw new ClientModeError("INVALID_MESSAGE", "The diagnostics settings are invalid. Use an HTTPS collector URL.");
@@ -125835,8 +125841,8 @@ function editableConfig(config3) {
     forceRelay: config3.forceRelay,
     logLevel: config3.logLevel,
     diagnostics: {
-      ...config3.diagnostics.uploadUrl ? { uploadUrl: config3.diagnostics.uploadUrl } : {},
-      ...config3.diagnostics.uploadToken ? { uploadToken: config3.diagnostics.uploadToken } : {}
+      uploadUrl: config3.diagnostics.uploadUrl,
+      uploadToken: config3.diagnostics.uploadToken
     },
     reconnect: config3.reconnect.enabled ? {
       initialDelayMs: config3.reconnect.initialDelayMs,

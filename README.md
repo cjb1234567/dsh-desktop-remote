@@ -28,7 +28,7 @@ Earlier plugin names are not aliases: remove any earlier installation through it
 
 ## Release channels
 
-`0.3.2` is the current stable **`latest`** release. The **`beta`** tag carries prerelease builds for testing; the current beta is `0.3.3-beta.2`. Keep the same plugin version on both computers. `0.2.x` plugins are not interoperable with `0.3.x` releases.
+`0.3.3` is the current stable **`latest`** release. The **`beta`** tag carries prerelease builds for testing. Keep the same plugin version on both computers. `0.2.x` plugins are not interoperable with `0.3.x` releases.
 
 ## Features
 

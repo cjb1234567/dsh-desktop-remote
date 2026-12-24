@@ -37,8 +37,8 @@ DSH Desktop Remote 提供两种客户端诊断日志获取方式：在插件设�
 ```json
 {
   "schemaVersion": 1,
-  "pluginVersion": "0.3.2",
-  "clientVersion": "0.3.2",
+  "pluginVersion": "0.3.3",
+  "clientVersion": "0.3.3",
   "platform": "win32",
   "entries": [
     {

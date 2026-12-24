@@ -39951,13 +39951,13 @@ var init_lib = __esm({
             throw error123;
           }
           this.server = error123.addr;
-          const [errorCode6] = error123.response.getAttributeValue("ERROR-CODE");
+          const [errorCode7] = error123.response.getAttributeValue("ERROR-CODE");
           const nonce = error123.response.getAttributeValue("NONCE");
           const realm = error123.response.getAttributeValue("REALM");
-          if ((errorCode6 === 401 && realm || errorCode6 === 438 && this.realm) && nonce) {
-            log21("retry with nonce", errorCode6);
+          if ((errorCode7 === 401 && realm || errorCode7 === 438 && this.realm) && nonce) {
+            log21("retry with nonce", errorCode7);
             this.nonce = nonce;
-            if (errorCode6 === 401) {
+            if (errorCode7 === 401) {
               this.realm = realm;
             }
             this.integrityKey = makeIntegrityKey(
@@ -41565,13 +41565,13 @@ var init_lib = __esm({
           }
         }
       }
-      respondError(request, addr, protocol, errorCode6) {
+      respondError(request, addr, protocol, errorCode7) {
         const response = new Message(
           request.messageMethod,
           272,
           request.transactionId
         );
-        response.setAttribute("ERROR-CODE", errorCode6).addMessageIntegrity(Buffer.from(this.localPassword, "utf8")).addFingerprint();
+        response.setAttribute("ERROR-CODE", errorCode7).addMessageIntegrity(Buffer.from(this.localPassword, "utf8")).addFingerprint();
         protocol.sendStun(response, addr).catch((e) => {
           log23("sendStun error", e);
         });
@@ -113387,6 +113387,291 @@ function normalizeThemeNamespace(namespace) {
   };
 }
 
+// src/version.ts
+var PLUGIN_VERSION = "0.3.3-beta.1";
+
+// src/diagnostics.ts
+var DIAGNOSTIC_ENTRY_LIMIT = 2e3;
+var DIAGNOSTIC_STORE_MAX_CHARS = 512 * 1024;
+var DIAGNOSTIC_MESSAGE_MAX_CHARS = 4e3;
+var DIAGNOSTIC_BATCH_ENTRIES = 200;
+var DIAGNOSTIC_BATCH_MAX_CHARS = 64 * 1024;
+function isAllowedDiagnosticsUploadUrl(value) {
+  try {
+    const url3 = new URL(value);
+    if (url3.username !== "" || url3.password !== "" || url3.hash !== "") return false;
+    if (url3.protocol === "https:") return true;
+    if (url3.protocol === "http:") return url3.hostname === "localhost" || url3.hostname === "127.0.0.1" || url3.hostname === "[::1]";
+    return false;
+  } catch {
+    return false;
+  }
+}
+var sourceSchema = external_exports2.string().trim().min(1).max(64).regex(/^[A-Za-z0-9._-]+$/);
+var levelSchema = external_exports2.enum(["debug", "info", "warn", "error"]);
+var browserEntrySchema = external_exports2.object({
+  t: external_exports2.string().max(64).optional(),
+  level: levelSchema,
+  source: sourceSchema,
+  message: external_exports2.string().min(1)
+}).strict();
+var browserIngestSchema = external_exports2.object({ entries: external_exports2.array(browserEntrySchema).max(DIAGNOSTIC_BATCH_ENTRIES) }).strict();
+var DiagnosticStore = class {
+  constructor(maxEntries = DIAGNOSTIC_ENTRY_LIMIT, maxChars = DIAGNOSTIC_STORE_MAX_CHARS) {
+    this.maxEntries = maxEntries;
+    this.maxChars = maxChars;
+  }
+  entries = [];
+  totalChars = 0;
+  nextSeq = 1;
+  droppedEntries = 0;
+  record(source, level, message, at = (/* @__PURE__ */ new Date()).toISOString()) {
+    const text = normalizeMessage2(message);
+    if (text === "") return void 0;
+    const entry = {
+      seq: this.nextSeq++,
+      t: normalizeTime2(at),
+      level,
+      source: normalizeSource(source),
+      message: text
+    };
+    this.entries.push(entry);
+    this.totalChars += text.length;
+    while (this.entries.length > this.maxEntries || this.totalChars > this.maxChars) {
+      const removed = this.entries.shift();
+      if (removed === void 0) break;
+      this.totalChars -= removed.message.length;
+      this.droppedEntries += 1;
+    }
+    return entry;
+  }
+  ingestBrowser(payload) {
+    const parsed = browserIngestSchema.parse(payload);
+    const now = (/* @__PURE__ */ new Date()).toISOString();
+    let accepted = 0;
+    for (const item of parsed.entries) {
+      if (this.record(item.source, item.level, item.message, item.t ?? now) !== void 0) accepted += 1;
+    }
+    return { accepted };
+  }
+  pendingAfter(cursor3, maxEntries = DIAGNOSTIC_BATCH_ENTRIES, maxChars = DIAGNOSTIC_BATCH_MAX_CHARS) {
+    const batch = [];
+    let chars = 0;
+    for (const entry of this.entries) {
+      if (entry.seq <= cursor3) continue;
+      if (batch.length >= maxEntries) break;
+      if (batch.length > 0 && chars + entry.message.length > maxChars) break;
+      batch.push(entry);
+      chars += entry.message.length;
+    }
+    return batch;
+  }
+  snapshot() {
+    return this.entries.map((entry) => ({ ...entry }));
+  }
+  /** Most recent bounded entries for a feedback package (oldest-to-newest). */
+  recentEntries(maxEntries = DIAGNOSTIC_BATCH_ENTRIES, maxChars = DIAGNOSTIC_BATCH_MAX_CHARS) {
+    const selected = [];
+    let chars = 0;
+    for (let index = this.entries.length - 1; index >= 0; index -= 1) {
+      const entry = this.entries[index];
+      if (selected.length >= maxEntries) break;
+      if (selected.length > 0 && chars + entry.message.length > maxChars) break;
+      selected.push(entry);
+      chars += entry.message.length;
+    }
+    return selected.reverse();
+  }
+  stats() {
+    return { buffered: this.entries.length, dropped: this.droppedEntries, nextSeq: this.nextSeq };
+  }
+  clear() {
+    this.droppedEntries += this.entries.length;
+    this.entries = [];
+    this.totalChars = 0;
+  }
+};
+function normalizeMessage2(message) {
+  const collapsed = message.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]+/g, " ").trim();
+  return collapsed.length > DIAGNOSTIC_MESSAGE_MAX_CHARS ? `${collapsed.slice(0, DIAGNOSTIC_MESSAGE_MAX_CHARS - 1)}\u2026` : collapsed;
+}
+function normalizeTime2(value) {
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : (/* @__PURE__ */ new Date()).toISOString();
+}
+function normalizeSource(value) {
+  return value.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 64) || "unknown";
+}
+var DiagnosticsUploader = class {
+  constructor(store, settings, clientVersion = PLUGIN_VERSION, platform4 = process.platform, fetchImpl) {
+    this.store = store;
+    this.clientVersion = clientVersion;
+    this.platform = platform4;
+    this.settings = { ...settings };
+    this.targetKey = uploadTargetKey(this.settings);
+    this.fetchImpl = fetchImpl ?? globalThis.fetch.bind(globalThis);
+  }
+  cursor = 0;
+  settings;
+  targetKey = "";
+  inFlight = false;
+  feedbackInFlight = false;
+  lastAttemptAt;
+  lastSuccessAt;
+  lastErrorCode;
+  fetchImpl;
+  configure(settings) {
+    this.settings = { ...settings };
+    const nextKey = uploadTargetKey(this.settings);
+    if (nextKey !== this.targetKey) {
+      this.targetKey = nextKey;
+      this.cursor = 0;
+      this.lastErrorCode = void 0;
+    }
+  }
+  async flush() {
+    const config3 = this.settings;
+    const url3 = config3.uploadUrl?.trim();
+    if (url3 === void 0 || url3 === "" || !isAllowedDiagnosticsUploadUrl(url3)) {
+      this.lastErrorCode = "NOT_CONFIGURED";
+      return { ok: false, entries: 0, error: "NOT_CONFIGURED" };
+    }
+    if (this.inFlight) return { ok: false, entries: 0, error: "BUSY" };
+    const batch = this.store.pendingAfter(this.cursor);
+    if (batch.length === 0) return { ok: true, entries: 0 };
+    this.inFlight = true;
+    this.lastAttemptAt = (/* @__PURE__ */ new Date()).toISOString();
+    try {
+      const response = await this.fetchImpl(url3, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...config3.uploadToken ? { authorization: `Bearer ${config3.uploadToken}` } : {}
+        },
+        body: JSON.stringify({
+          schemaVersion: 1,
+          pluginVersion: this.clientVersion,
+          clientVersion: this.clientVersion,
+          platform: this.platform,
+          entries: batch.map(({ t, level, source, message }) => ({ t, level, source, message }))
+        }),
+        // A redirect could forward the bearer token to an unrelated origin.
+        redirect: "error",
+        signal: AbortSignal.timeout(15e3)
+      });
+      if (!response.ok) {
+        this.lastErrorCode = `HTTP_${response.status}`;
+        return { ok: false, entries: 0, error: this.lastErrorCode };
+      }
+      this.cursor = batch[batch.length - 1].seq;
+      this.lastSuccessAt = (/* @__PURE__ */ new Date()).toISOString();
+      this.lastErrorCode = void 0;
+      return { ok: true, entries: batch.length };
+    } catch (error123) {
+      this.lastErrorCode = errorCode2(error123);
+      return { ok: false, entries: 0, error: this.lastErrorCode };
+    } finally {
+      this.inFlight = false;
+    }
+  }
+  /** Upload every pending batch for one explicit manual action. */
+  async drain(maxBatches = 20) {
+    let entries = 0;
+    let batches = 0;
+    for (let index = 0; index < maxBatches; index += 1) {
+      const result = await this.flush();
+      if (!result.ok) return { ok: false, entries, batches, error: result.error };
+      if (result.entries === 0) return { ok: true, entries, batches };
+      entries += result.entries;
+      batches += 1;
+    }
+    return { ok: true, entries, batches };
+  }
+  /** Submit user feedback with an optional bounded snapshot of recent diagnostics. */
+  async submitFeedback(message, includeDiagnostics) {
+    const url3 = this.settings.uploadUrl?.trim();
+    if (url3 === void 0 || url3 === "" || !isAllowedDiagnosticsUploadUrl(url3)) {
+      return { ok: false, diagnosticCount: 0, error: "NOT_CONFIGURED" };
+    }
+    const text = message.trim();
+    if (text === "" || text.length > DIAGNOSTIC_MESSAGE_MAX_CHARS) {
+      return { ok: false, diagnosticCount: 0, error: "INVALID_MESSAGE" };
+    }
+    const feedbackUrl = feedbackEndpoint(url3);
+    if (feedbackUrl === void 0) return { ok: false, diagnosticCount: 0, error: "INVALID_CONFIGURATION" };
+    if (this.feedbackInFlight) return { ok: false, diagnosticCount: 0, error: "BUSY" };
+    const entries = includeDiagnostics ? this.store.recentEntries() : [];
+    this.feedbackInFlight = true;
+    try {
+      const response = await this.fetchImpl(feedbackUrl, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...this.settings.uploadToken ? { authorization: `Bearer ${this.settings.uploadToken}` } : {}
+        },
+        body: JSON.stringify({
+          schemaVersion: 1,
+          pluginVersion: this.clientVersion,
+          platform: this.platform,
+          message: text,
+          includeDiagnostics,
+          entries: entries.map(({ t, level, source, message: entryMessage }) => ({ t, level, source, message: entryMessage }))
+        }),
+        redirect: "error",
+        signal: AbortSignal.timeout(15e3)
+      });
+      if (!response.ok) return { ok: false, diagnosticCount: 0, error: `HTTP_${response.status}` };
+      return { ok: true, diagnosticCount: entries.length };
+    } catch (error123) {
+      return { ok: false, diagnosticCount: 0, error: errorCode2(error123) };
+    } finally {
+      this.feedbackInFlight = false;
+    }
+  }
+  status() {
+    const { buffered, dropped } = this.store.stats();
+    const url3 = this.settings.uploadUrl?.trim();
+    return {
+      configured: url3 !== void 0 && url3 !== "" && isAllowedDiagnosticsUploadUrl(url3),
+      ...this.lastAttemptAt === void 0 ? {} : { lastAttemptAt: this.lastAttemptAt },
+      ...this.lastSuccessAt === void 0 ? {} : { lastSuccessAt: this.lastSuccessAt },
+      ...this.lastErrorCode === void 0 ? {} : { lastErrorCode: this.lastErrorCode },
+      pending: this.store.pendingAfter(this.cursor).length,
+      buffered,
+      dropped
+    };
+  }
+};
+function feedbackEndpoint(uploadUrl) {
+  try {
+    const url3 = new URL(uploadUrl);
+    if (url3.pathname.endsWith("/upload")) {
+      url3.pathname = `${url3.pathname.slice(0, -"/upload".length)}/feedback`;
+    } else {
+      url3.pathname = `${url3.pathname.replace(/\/+$/, "")}/feedback`;
+    }
+    return url3.toString();
+  } catch {
+    return void 0;
+  }
+}
+function uploadTargetKey(settings) {
+  const value = `${settings.uploadUrl ?? ""}\0${settings.uploadToken ?? ""}`;
+  let hash4 = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash4 ^= value.charCodeAt(index);
+    hash4 = Math.imul(hash4, 16777619);
+  }
+  return `${value.length}:${hash4 >>> 0}`;
+}
+function errorCode2(error123) {
+  if (typeof error123 !== "object" || error123 === null) return "INTERNAL_ERROR";
+  const code = error123.code;
+  if (typeof code === "string" && /^[A-Z][A-Z0-9_]{1,63}$/.test(code)) return code;
+  const name3 = error123.name;
+  return name3 === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR";
+}
+
 // src/workspace-transfer-limits.ts
 function workspaceUploadMaxBytes(mode2) {
   return mode2 === "LAN" || mode2 === "P2P" ? 1024 * 1024 * 1024 : 20 * 1024 * 1024;
@@ -114063,6 +114348,7 @@ var entryConfigSchema = s.object({
   forceRelay: s.boolean(),
   rotatePinnedPeerKey: s.boolean(),
   logLevel: s.union(["debug", "info", "warn", "error"]),
+  diagnostics: s.object({ uploadUrl: s.string(), uploadToken: s.string() }),
   reconnect: s.union([
     s.boolean(),
     s.object({
@@ -114140,6 +114426,16 @@ var configSchema = external_exports2.object({
   forceRelay: external_exports2.boolean().optional(),
   rotatePinnedPeerKey: external_exports2.boolean().optional(),
   logLevel: external_exports2.enum(["debug", "info", "warn", "error"]).optional(),
+  diagnostics: external_exports2.object({
+    uploadUrl: external_exports2.string().trim().max(2048).refine(
+      (value) => value === "" || isAllowedDiagnosticsUploadUrl(value),
+      "diagnostics.uploadUrl must be an HTTPS URL (loopback HTTP is allowed only for local development)"
+    ).optional(),
+    uploadToken: external_exports2.string().max(1024).refine(
+      (value) => !/[\r\n\u0000]/.test(value),
+      "diagnostics.uploadToken contains an invalid header character"
+    ).optional()
+  }).strict().optional(),
   reconnect: reconnectSchema.optional(),
   codex: external_exports2.object({
     enabled: external_exports2.boolean().optional(),
@@ -114190,6 +114486,10 @@ function resolveConfig2(input5 = {}, env = process.env) {
     forceRelay: parsed.forceRelay ?? false,
     rotatePinnedPeerKey: parsed.rotatePinnedPeerKey ?? false,
     logLevel: parsed.logLevel ?? "info",
+    diagnostics: {
+      ...parsed.diagnostics?.uploadUrl ? { uploadUrl: parsed.diagnostics.uploadUrl } : {},
+      ...parsed.diagnostics?.uploadToken ? { uploadToken: parsed.diagnostics.uploadToken } : {}
+    },
     reconnect: {
       enabled: parsed.reconnect !== false,
       initialDelayMs,
@@ -114254,9 +114554,6 @@ function normalizeServerUrl(value) {
   }
   return url3.origin;
 }
-
-// src/version.ts
-var PLUGIN_VERSION = "0.3.2";
 
 // src/server-api.ts
 var TERMINAL_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f-\u009f]/u;
@@ -116290,7 +116587,7 @@ function isPrivate(ip) {
 
 // src/client-runtime.ts
 var ClientModeRuntime = class {
-  constructor(config3, identities, server, typertGateway, logger2, host, rtcFactoryProvider = loadNodeRtcFactory) {
+  constructor(config3, identities, server, typertGateway, logger2, host, rtcFactoryProvider = loadNodeRtcFactory, diagnostics) {
     this.config = config3;
     this.identities = identities;
     this.server = server;
@@ -116299,6 +116596,7 @@ var ClientModeRuntime = class {
     this.rtcFactoryProvider = rtcFactoryProvider;
     const owner = this;
     this.reconnect = new ClientReconnect(config3.reconnect);
+    this.diagnosticsUploader = diagnostics === void 0 ? void 0 : new DiagnosticsUploader(diagnostics, config3.diagnostics);
     this.connection = new ClientConnection({
       get connectionProgressRun() {
         return owner.connectionProgressRun;
@@ -116426,6 +116724,7 @@ var ClientModeRuntime = class {
   recoverable;
   recoveryGeneration = 0;
   sessionTools = new RemoteSessionTools((hostId, signal, query) => this.withToolRemote(hostId, signal, query));
+  diagnosticsUploader;
   runSessionTool(operation, args, signal) {
     this.assertHostAuthorizationForDeviceDiscovery();
     if (this.closed) throw new ClientModeError("CANCELLED", "The Remote runtime is closed.");
@@ -116503,6 +116802,37 @@ var ClientModeRuntime = class {
       hostAuthorizationAvailable: this.config.lan !== void 0 || this.host !== void 0,
       ...this.host === void 0 ? {} : { host: this.host.hostStatus() }
     };
+  }
+  setDiagnosticsConfig(settings) {
+    this.diagnosticsUploader?.configure(settings);
+  }
+  /** Safe metadata included in a manually exported client diagnostics report. */
+  diagnosticState() {
+    const gateway = this.gatewaySwitch.status();
+    return {
+      client: {
+        mode: gateway.mode,
+        connected: this.connected !== void 0,
+        recoveryGeneration: this.recoveryGeneration,
+        ...this.connected === void 0 ? {} : {
+          transport: this.connected.client.getStats().mode,
+          targetDeviceId: shortId(this.connected.target.deviceId)
+        }
+      },
+      upload: this.diagnosticsUploader?.status() ?? { configured: false, pending: 0, buffered: 0, dropped: 0 }
+    };
+  }
+  /** Send every pending local diagnostic entry to the configured collector. */
+  async uploadDiagnosticsNow() {
+    const uploader = this.diagnosticsUploader;
+    if (uploader === void 0 || this.closed) return { ok: false, entries: 0, batches: 0, error: "FEATURE_NOT_SUPPORTED" };
+    return uploader.drain();
+  }
+  /** Package user feedback with an optional bounded diagnostics snapshot. */
+  async submitDiagnosticsFeedback(message, includeDiagnostics) {
+    const uploader = this.diagnosticsUploader;
+    if (uploader === void 0 || this.closed) return { ok: false, diagnosticCount: 0, error: "FEATURE_NOT_SUPPORTED" };
+    return uploader.submitFeedback(message, includeDiagnostics);
   }
   async closePreview() {
     const preview = this.preview;
@@ -118105,7 +118435,7 @@ var CodexRemoteDomain = class {
     } catch (error123) {
       this.available = false;
       this.state = "unavailable";
-      this.unavailableCode = errorCode2(error123);
+      this.unavailableCode = errorCode3(error123);
       await this.disposeAppServer(this.appServer);
       this.logger.warn("Codex Remote domain unavailable", { code: this.unavailableCode });
     }
@@ -118410,7 +118740,7 @@ var CodexRemoteDomain = class {
     this.unsubscribeInbound = appServer.onInbound((message) => {
       if (this.appServer !== appServer) return;
       void this.handleInbound(message).catch((error123) => {
-        this.logger.warn("Codex inbound handling failed", { code: errorCode2(error123) });
+        this.logger.warn("Codex inbound handling failed", { code: errorCode3(error123) });
       });
     });
     this.unsubscribeUnavailable = appServer.onUnavailable((code) => {
@@ -118476,7 +118806,7 @@ var CodexRemoteDomain = class {
     } catch (error123) {
       this.available = false;
       this.state = "restarting";
-      this.unavailableCode = errorCode2(error123);
+      this.unavailableCode = errorCode3(error123);
       this.logger.warn("Codex App Server restart failed", {
         attempt: this.restartAttempt,
         code: this.unavailableCode
@@ -118729,7 +119059,7 @@ var CodexRemoteDomain = class {
     this.logger.warn("Codex history read fallback", {
       connectionId: maskId(connectionId),
       stage,
-      code: errorCode2(error123)
+      code: errorCode3(error123)
     });
   }
   logEmptyUnmaterializedHistory(connectionId, stage) {
@@ -118806,7 +119136,7 @@ var CodexRemoteDomain = class {
     this.approvalExpiryTimer = setTimeout(() => {
       this.approvalExpiryTimer = void 0;
       void this.expireApprovals().catch((error123) => {
-        this.logger.warn("Codex approval expiry failed", { code: errorCode2(error123) });
+        this.logger.warn("Codex approval expiry failed", { code: errorCode3(error123) });
       });
     }, Math.max(0, nextExpiry - Date.now()));
     this.approvalExpiryTimer.unref?.();
@@ -119250,7 +119580,7 @@ function mapAppServerError(error123) {
   }
   return new RpcError("CODEX_UPSTREAM_ERROR", "Codex App Server could not complete the request.");
 }
-function errorCode2(error123) {
+function errorCode3(error123) {
   if (error123 instanceof RpcError || error123 instanceof CodexAppServerError) return error123.code;
   return "CODEX_START_FAILED";
 }
@@ -123697,7 +124027,7 @@ var AcpRemoteGateway = class {
       if (this.closed) return;
       this.available = false;
       this.state = "unavailable";
-      this.unavailableCode = errorCode3(error123);
+      this.unavailableCode = errorCode4(error123);
       await this.disposeAllInstances();
       this.logger.warn("ACP Remote domain unavailable", { code: this.unavailableCode });
     }
@@ -124147,7 +124477,7 @@ var AcpRemoteGateway = class {
       });
     } catch (error123) {
       if (!current()) return;
-      this.logger?.warn("ACP session/prompt failed", { code: errorCode3(error123) });
+      this.logger?.warn("ACP session/prompt failed", { code: errorCode4(error123) });
       await this.inboundChain.catch(() => void 0);
       if (!current()) return;
       const catchUp = takeTurnCatchUp(this.turnCatchUp, sessionId);
@@ -124157,7 +124487,7 @@ var AcpRemoteGateway = class {
           sessionId,
           update: {
             sessionUpdate: "prompt_failed",
-            code: errorCode3(error123),
+            code: errorCode4(error123),
             ...catchUp.length > 0 ? { catchUp } : {}
           }
         }
@@ -124348,7 +124678,7 @@ var AcpRemoteGateway = class {
           return;
         } catch (error123) {
           lastError = error123;
-          this.logger.debug?.("ACP candidate failed", { id: candidate.id, code: errorCode3(error123) });
+          this.logger.debug?.("ACP candidate failed", { id: candidate.id, code: errorCode4(error123) });
         }
       }
       throw lastError;
@@ -124388,7 +124718,7 @@ var AcpRemoteGateway = class {
     }
     const unsubscribeInbound = acp.onInbound((message) => {
       this.inboundChain = this.inboundChain.then(() => this.backendInstances.get(id6)?.client === acp ? this.handleInbound(id6, message) : void 0).catch((error123) => {
-        this.logger.warn("ACP inbound fanout failed", { id: id6, code: errorCode3(error123) });
+        this.logger.warn("ACP inbound fanout failed", { id: id6, code: errorCode4(error123) });
       });
     });
     const unsubscribeUnavailable = acp.onUnavailable((code) => {
@@ -124886,7 +125216,7 @@ function cursorBinaryCandidates(configured) {
   }
   return [configured];
 }
-function errorCode3(error123) {
+function errorCode4(error123) {
   if (error123 instanceof CursorAcpError || error123 instanceof OpencodeAcpError || error123 instanceof RpcError) return error123.code;
   return "CURSOR_UNAVAILABLE";
 }
@@ -124904,7 +125234,7 @@ function isRecord18(value) {
 
 // src/control-runtime.ts
 var PluginControlRuntime = class {
-  constructor(config3, identityDirectory, settings, client, host, switchServer, onRemoteToolsChanged) {
+  constructor(config3, identityDirectory, settings, client, host, switchServer, onRemoteToolsChanged, diagnostics) {
     this.config = config3;
     this.identityDirectory = identityDirectory;
     this.settings = settings;
@@ -124912,6 +125242,7 @@ var PluginControlRuntime = class {
     this.host = host;
     this.switchServer = switchServer;
     this.onRemoteToolsChanged = onRemoteToolsChanged;
+    this.diagnostics = diagnostics;
     this.config = { ...config3, serverUrl: void 0 };
   }
   logoutFlight;
@@ -125002,6 +125333,35 @@ var PluginControlRuntime = class {
         throw new ClientModeError("METHOD_NOT_ALLOWED", "LAN connections use IP and port; account registration is unavailable.");
       }
       if (endpoint === "settings.development.set") return ok3(await this.setDevelopment(payload));
+      if (endpoint === "settings.diagnostics.set") return ok3(await this.setDiagnostics(payload));
+      if (endpoint === "diagnostics.ingest") {
+        if (this.diagnostics === void 0) throw new ClientModeError("FEATURE_NOT_SUPPORTED", "Client diagnostics are unavailable.");
+        return ok3(this.diagnostics.ingestBrowser(payload));
+      }
+      if (endpoint === "diagnostics.export") {
+        if (this.diagnostics === void 0) throw new ClientModeError("FEATURE_NOT_SUPPORTED", "Client diagnostics are unavailable.");
+        const value = isRecord19(payload) ? payload : {};
+        if (value.browser !== void 0) this.diagnostics.ingestBrowser({ entries: value.browser });
+        return ok3(this.diagnosticsReport());
+      }
+      if (endpoint === "diagnostics.uploadNow") {
+        if (this.diagnostics === void 0) throw new ClientModeError("FEATURE_NOT_SUPPORTED", "Client diagnostics are unavailable.");
+        const value = isRecord19(payload) ? payload : {};
+        if (value.browser !== void 0) this.diagnostics.ingestBrowser({ entries: value.browser });
+        if (this.client === void 0) throw new ClientModeError("FEATURE_NOT_SUPPORTED", "Client diagnostics upload is unavailable.");
+        return ok3(await this.client.uploadDiagnosticsNow());
+      }
+      if (endpoint === "diagnostics.feedback") {
+        if (this.diagnostics === void 0) throw new ClientModeError("FEATURE_NOT_SUPPORTED", "Client diagnostics are unavailable.");
+        const value = record10(payload);
+        if (typeof value.message !== "string") throw new ClientModeError("INVALID_MESSAGE", "Feedback text is required.");
+        if (value.includeDiagnostics !== void 0 && typeof value.includeDiagnostics !== "boolean") {
+          throw new ClientModeError("INVALID_MESSAGE", "The diagnostics upload switch must be a boolean.");
+        }
+        if (value.browser !== void 0) this.diagnostics.ingestBrowser({ entries: value.browser });
+        if (this.client === void 0) throw new ClientModeError("FEATURE_NOT_SUPPORTED", "Feedback submission is unavailable.");
+        return ok3(await this.client.submitDiagnosticsFeedback(value.message, value.includeDiagnostics !== false));
+      }
       if (endpoint === "settings.get") return ok3(await this.settingsView());
       if (endpoint === "settings.configure") return ok3(await this.configure(payload));
       if (endpoint === "settings.server.set") return ok3(await this.setServer(payload));
@@ -125248,6 +125608,48 @@ var PluginControlRuntime = class {
     if (value.ports !== void 0) this.host?.setLoopbackPorts?.(value.ports);
     return this.settingsView();
   }
+  async setDiagnostics(payload) {
+    if (this.settings === void 0) throw new ClientModeError("SETTINGS_UNAVAILABLE", "DSH user settings are unavailable in this profile.");
+    const value = record10(payload);
+    if (value.uploadUrl !== void 0 && typeof value.uploadUrl !== "string") throw new ClientModeError("INVALID_MESSAGE", "The diagnostics collector URL must be a string.");
+    if (value.uploadToken !== void 0 && typeof value.uploadToken !== "string") throw new ClientModeError("INVALID_MESSAGE", "The diagnostics upload token must be a string.");
+    if (value.uploadUrl === void 0 && value.uploadToken === void 0) {
+      throw new ClientModeError("INVALID_MESSAGE", "A diagnostics setting is required.");
+    }
+    const current = editableConfig(this.currentConfig());
+    const previous = this.currentConfig().diagnostics;
+    const uploadUrl = value.uploadUrl === void 0 ? previous.uploadUrl : value.uploadUrl.trim();
+    const uploadToken = value.uploadToken === void 0 ? previous.uploadToken : value.uploadToken;
+    let next;
+    try {
+      next = resolveConfig2({
+        ...current,
+        diagnostics: {
+          ...uploadUrl ? { uploadUrl } : {},
+          ...uploadToken ? { uploadToken } : {}
+        }
+      });
+    } catch {
+      throw new ClientModeError("INVALID_MESSAGE", "The diagnostics settings are invalid. Use an HTTPS collector URL.");
+    }
+    await this.replaceSettings(editableConfig(next));
+    this.config = { ...next, serverUrl: void 0 };
+    this.client?.setDiagnosticsConfig(next.diagnostics);
+    return this.settingsView();
+  }
+  diagnosticsReport() {
+    const store = this.diagnostics;
+    if (store === void 0) throw new ClientModeError("FEATURE_NOT_SUPPORTED", "Client diagnostics are unavailable.");
+    return {
+      schemaVersion: 1,
+      generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      pluginVersion: PLUGIN_VERSION,
+      runtime: { platform: process.platform, arch: process.arch, node: process.version },
+      ...this.client?.diagnosticState() ?? {},
+      retention: store.stats(),
+      entries: store.snapshot()
+    };
+  }
   async setCodex(payload) {
     if (this.settings === void 0) {
       throw new ClientModeError("SETTINGS_UNAVAILABLE", "DSH user settings are unavailable in this profile.");
@@ -125432,6 +125834,10 @@ function editableConfig(config3) {
     loopback: config3.loopback,
     forceRelay: config3.forceRelay,
     logLevel: config3.logLevel,
+    diagnostics: {
+      ...config3.diagnostics.uploadUrl ? { uploadUrl: config3.diagnostics.uploadUrl } : {},
+      ...config3.diagnostics.uploadToken ? { uploadToken: config3.diagnostics.uploadToken } : {}
+    },
     reconnect: config3.reconnect.enabled ? {
       initialDelayMs: config3.reconnect.initialDelayMs,
       maxDelayMs: config3.reconnect.maxDelayMs,
@@ -125475,9 +125881,10 @@ function fail5(error123) {
 var levels = ["debug", "info", "warn", "error"];
 var secretKey = /authorization|cookie|token|secret|private|shared|ciphertext|payload|prompt|source|workspace|output|registrationCode|deviceCode/i;
 var SafeLogger = class {
-  constructor(sink, threshold = "info") {
+  constructor(sink, threshold = "info", onEntry) {
     this.sink = sink;
     this.threshold = threshold;
+    this.onEntry = onEntry;
   }
   debug(message, fields) {
     this.write("debug", message, fields);
@@ -125494,7 +125901,9 @@ var SafeLogger = class {
   write(level, message, fields) {
     if (levels.indexOf(level) < levels.indexOf(this.threshold)) return;
     const safeFields = fields === void 0 ? "" : ` ${JSON.stringify(redact(fields))}`;
-    this.sink[level](`[dsh-desktop-remote] ${message}${safeFields}`);
+    const line = `[dsh-desktop-remote] ${message}${safeFields}`;
+    this.sink[level](line);
+    this.onEntry?.(level, line);
   }
 };
 function redact(value, key = "") {
@@ -126754,7 +127163,7 @@ var HostServerConnection = class {
         delayMs = this.config.reconnect.initialDelayMs;
       } catch (error123) {
         if (this.stopped) return;
-        const code = errorCode4(error123);
+        const code = errorCode5(error123);
         if (code === "CREDENTIALS_REFRESHED") continue;
         this.terminalError = code;
         this.logger.warn("server control connection failed", {
@@ -126769,7 +127178,7 @@ var HostServerConnection = class {
           try {
             await this.api.clearAuthorization();
           } catch (clearError) {
-            this.logger.error("failed to clear revoked Host authorization", { code: errorCode4(clearError) });
+            this.logger.error("failed to clear revoked Host authorization", { code: errorCode5(clearError) });
           }
         }
         if (TERMINAL_AUTH_ERRORS.has(code) || !this.config.reconnect.enabled) return;
@@ -126853,7 +127262,7 @@ var HostServerConnection = class {
           if (!acknowledged) throw new ControlConnectionError("INVALID_MESSAGE", "Server sent a frame before hello.ack.");
           await this.handleFrame(frame);
         }).catch((error123) => {
-          const code = errorCode4(error123);
+          const code = errorCode5(error123);
           this.terminalError = code;
           this.logger.error("server control frame failed", {
             code,
@@ -126968,7 +127377,7 @@ var HostServerConnection = class {
       this.sendControl("connect.rejected", { connectionId: payload.connectionId });
       this.logger.warn("connection rejected by account authorization", {
         clientDeviceId: shortId3(payload.clientDeviceId),
-        code: errorCode4(error123)
+        code: errorCode5(error123)
       });
       return;
     }
@@ -127124,7 +127533,7 @@ var HostServerConnection = class {
     } catch (error123) {
       this.logger.warn("TURN credentials unavailable; trying direct candidates", {
         connectionId: shortId3(tunnel.connectionId),
-        code: errorCode4(error123)
+        code: errorCode5(error123)
       });
     }
     if (this.stopped || this.tunnels.get(tunnel.connectionId) !== tunnel || tunnel.rtc !== void 0 || tunnel.channel !== void 0) return;
@@ -127569,11 +127978,11 @@ function rtcDiagnostics(rtc) {
     return void 0;
   }
 }
-function errorCode4(error123) {
+function errorCode5(error123) {
   return error123 instanceof ServerApiError || error123 instanceof ControlConnectionError ? error123.code : "CONNECTION_FAILED";
 }
 function isRetryable(error123) {
-  return !TERMINAL_AUTH_ERRORS.has(errorCode4(error123)) && (!(error123 instanceof ServerApiError) || error123.retryable);
+  return !TERMINAL_AUTH_ERRORS.has(errorCode5(error123)) && (!(error123 instanceof ServerApiError) || error123.retryable);
 }
 function closeCode(code) {
   if (code === 4002) return "AUTH_INVALID";
@@ -129390,7 +129799,7 @@ function installTuiRemoteCommand(ctx, resolveTarget) {
               const providers = await target3.runtime.hostOAuthProviders();
               return { kind: "success", text: providers.filter((item) => item.qrStartUrl != null).map((item) => `${item.displayName}: /remote login ${item.id}`).join("\n") || "No QR sign-in providers are available." };
             } catch (error123) {
-              return { kind: "error", text: errorCode5(error123) };
+              return { kind: "error", text: errorCode6(error123) };
             }
           }
           if (provider !== "" && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(provider)) {
@@ -129421,7 +129830,7 @@ function installTuiRemoteCommand(ctx, resolveTarget) {
           } catch (error123) {
             return {
               kind: "error",
-              text: `Local Remote Host credentials were cleared, but Server revocation failed (${errorCode5(error123)}).`
+              text: `Local Remote Host credentials were cleared, but Server revocation failed (${errorCode6(error123)}).`
             };
           }
         }
@@ -129477,7 +129886,7 @@ function registerOptional(ctx, feature, register2) {
     return register2() ?? (() => {
     });
   } catch (error123) {
-    ctx.logger.warn(`dsh-TUI Remote ${feature} is unavailable`, { code: errorCode5(error123) });
+    ctx.logger.warn(`dsh-TUI Remote ${feature} is unavailable`, { code: errorCode6(error123) });
     return () => {
     };
   }
@@ -129622,7 +130031,7 @@ var RemoteLoginController = class {
       await this.poll(attempt, provider, session2, target3.runtime);
     } catch (error123) {
       if (attempt !== this.attempt) return;
-      this.update({ phase: "error", provider, error: errorCode5(error123) });
+      this.update({ phase: "error", provider, error: errorCode6(error123) });
     }
   }
   async poll(attempt, provider, session2, runtime) {
@@ -129739,7 +130148,7 @@ function terminalLink2(url3) {
 function printableWidth(value) {
   return value.replace(/\u001B\[[0-9;]*m/gu, "").length;
 }
-function errorCode5(error123) {
+function errorCode6(error123) {
   if (error123 instanceof ServerApiError) return error123.code;
   if (error123 instanceof Error && "code" in error123 && typeof error123.code === "string") return error123.code;
   return "CONNECTION_FAILED";
@@ -129964,6 +130373,7 @@ async function activate(ctx, readConfig, entryId, tuiBinding, ownerContext = ctx
   const resolvedConfig = resolveConfig2(settingsBinding?.get() ?? readConfig());
   const config3 = { ...resolvedConfig, serverUrl: void 0 };
   const defaultIdentityDirectory = new IdentityStore().directory;
+  const diagnostics = new DiagnosticStore();
   const logger2 = new SafeLogger({
     debug: (message) => {
       ctx.logger.debug(message);
@@ -129981,7 +130391,9 @@ async function activate(ctx, readConfig, entryId, tuiBinding, ownerContext = ctx
       ctx.logger.error(message);
       console.error(message);
     }
-  }, config3.logLevel);
+  }, config3.logLevel, (level, line) => {
+    diagnostics.record("host", level, line);
+  });
   const nativeTypertGateway = ctx.get("typertGateway");
   const hostGateway = new TypertGatewaySwitch(nativeTypertGateway);
   const localTypertGateway = hostGateway.local();
@@ -130036,7 +130448,9 @@ async function activate(ctx, readConfig, entryId, tuiBinding, ownerContext = ctx
         new ClientServerApi("http://127.0.0.1", new ServerCredentialStore(clientIdentities.directory)),
         nativeTypertGateway,
         logger2,
-        runtime2
+        runtime2,
+        void 0,
+        diagnostics
       );
     }
     return { runtime: runtime2, clientRuntime: clientRuntime2 };
@@ -130088,7 +130502,8 @@ async function activate(ctx, readConfig, entryId, tuiBinding, ownerContext = ctx
     clientRuntime,
     runtime,
     replaceServer,
-    (enabled) => remoteTools.setEnabled(enabled)
+    (enabled) => remoteTools.setEnabled(enabled),
+    diagnostics
   );
   const hmr = ctx.get("hmr", false);
   const scheduleExternalSettings = () => {

@@ -45,6 +45,7 @@ import { LoopbackPreview } from './loopback-preview.js'
 import { discoverLanDevices } from './lan-discovery.js'
 import { RemoteTypertGateway } from './remote-typert-gateway.js'
 import { safeErrorCode } from './safe-error.js'
+import { DiagnosticsUploader, type DiagnosticStore } from './diagnostics.js'
 import { RemoteSessionTools, type SessionToolOperation } from './remote-session-tools.js'
 import type { OAuthProvider } from './server-api.js'
 import { ClientServerApi, ServerApiError } from './server-api.js'
@@ -99,6 +100,7 @@ export class ClientModeRuntime {
   private recoverable?: ConnectedRemote
   private recoveryGeneration = 0
   private readonly sessionTools = new RemoteSessionTools((hostId, signal, query) => this.withToolRemote(hostId, signal, query))
+  private readonly diagnosticsUploader?: DiagnosticsUploader
 
   runSessionTool(operation: SessionToolOperation, args: unknown, signal: AbortSignal): Promise<unknown> {
     this.assertHostAuthorizationForDeviceDiscovery()
@@ -114,9 +116,11 @@ export class ClientModeRuntime {
     private readonly logger: SafeLogger,
     private readonly host?: HostAuthorizationControl,
     private readonly rtcFactoryProvider: (options?: WeriftFactoryOptions) => Promise<RtcPeerConnectionFactory | undefined> = loadNodeRtcFactory,
+    diagnostics?: DiagnosticStore,
   ) {
     const owner = this
     this.reconnect = new ClientReconnect(config.reconnect)
+    this.diagnosticsUploader = diagnostics === undefined ? undefined : new DiagnosticsUploader(diagnostics, config.diagnostics)
     this.connection = new ClientConnection({
       get connectionProgressRun() { return owner.connectionProgressRun },
       set connectionProgressRun(value) { owner.connectionProgressRun = value },
@@ -254,6 +258,53 @@ export class ClientModeRuntime {
       hostAuthorizationAvailable: this.config.lan !== undefined || this.host !== undefined,
       ...(this.host === undefined ? {} : { host: this.host.hostStatus() }),
     }
+  }
+
+  setDiagnosticsConfig(settings: ResolvedConfig['diagnostics']): void {
+    this.diagnosticsUploader?.configure(settings)
+  }
+
+  /** Safe metadata included in a manually exported client diagnostics report. */
+  diagnosticState(): {
+    client: {
+      mode: 'local' | 'remote'
+      connected: boolean
+      transport?: string
+      targetDeviceId?: string
+      recoveryGeneration: number
+    }
+    upload: ReturnType<DiagnosticsUploader['status']> | { configured: boolean; pending: number; buffered: number; dropped: number }
+  } {
+    const gateway = this.gatewaySwitch.status()
+    return {
+      client: {
+        mode: gateway.mode,
+        connected: this.connected !== undefined,
+        recoveryGeneration: this.recoveryGeneration,
+        ...(this.connected === undefined ? {} : {
+          transport: this.connected.client.getStats().mode,
+          targetDeviceId: shortId(this.connected.target.deviceId),
+        }),
+      },
+      upload: this.diagnosticsUploader?.status() ?? { configured: false, pending: 0, buffered: 0, dropped: 0 },
+    }
+  }
+
+  /** Send every pending local diagnostic entry to the configured collector. */
+  async uploadDiagnosticsNow(): Promise<{ ok: boolean; entries: number; batches: number; error?: string }> {
+    const uploader = this.diagnosticsUploader
+    if (uploader === undefined || this.closed) return { ok: false, entries: 0, batches: 0, error: 'FEATURE_NOT_SUPPORTED' }
+    return uploader.drain()
+  }
+
+  /** Package user feedback with an optional bounded diagnostics snapshot. */
+  async submitDiagnosticsFeedback(
+    message: string,
+    includeDiagnostics: boolean,
+  ): Promise<{ ok: boolean; diagnosticCount: number; error?: string }> {
+    const uploader = this.diagnosticsUploader
+    if (uploader === undefined || this.closed) return { ok: false, diagnosticCount: 0, error: 'FEATURE_NOT_SUPPORTED' }
+    return uploader.submitFeedback(message, includeDiagnostics)
   }
 
   private async closePreview(): Promise<void> {

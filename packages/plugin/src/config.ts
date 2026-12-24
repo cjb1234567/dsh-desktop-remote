@@ -4,6 +4,7 @@ import { DEFAULT_LAN_PORT } from './lan-url.js'
 import type { Volatile, VolatileSnapshot } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
 import { z } from 'zod'
+import { isAllowedDiagnosticsUploadUrl } from './diagnostics.js'
 
 export const DEFAULT_REMOTE_SERVER_URL = 'https://dsh.r2049.cn'
 
@@ -36,6 +37,13 @@ export interface Config {
    */
   rotatePinnedPeerKey?: boolean
   logLevel?: 'debug' | 'info' | 'warn' | 'error'
+  /** Bounded client diagnostics: local export and explicit manual upload to a developer log collector. */
+  diagnostics?: {
+    /** Developer-owned HTTPS log collector endpoint. */
+    uploadUrl?: string
+    /** Optional bearer token for a private collector; never included in exported logs. */
+    uploadToken?: string
+  }
   reconnect?: boolean | {
     initialDelayMs?: number
     maxDelayMs?: number
@@ -97,6 +105,10 @@ export interface ResolvedConfig {
   forceRelay: boolean
   rotatePinnedPeerKey: boolean
   logLevel: 'debug' | 'info' | 'warn' | 'error'
+  diagnostics: {
+    uploadUrl?: string
+    uploadToken?: string
+  }
   reconnect: {
     enabled: boolean
     initialDelayMs: number
@@ -153,6 +165,7 @@ const entryConfigSchema = s.object({
   forceRelay: s.boolean(),
   rotatePinnedPeerKey: s.boolean(),
   logLevel: s.union(['debug', 'info', 'warn', 'error'] as const),
+  diagnostics: s.object({ uploadUrl: s.string(), uploadToken: s.string() }),
   reconnect: s.union([
     s.boolean(),
     s.object({
@@ -243,6 +256,16 @@ const configSchema = z.object({
   forceRelay: z.boolean().optional(),
   rotatePinnedPeerKey: z.boolean().optional(),
   logLevel: z.enum(['debug', 'info', 'warn', 'error']).optional(),
+  diagnostics: z.object({
+    uploadUrl: z.string().trim().max(2048).refine(
+      value => value === '' || isAllowedDiagnosticsUploadUrl(value),
+      'diagnostics.uploadUrl must be an HTTPS URL (loopback HTTP is allowed only for local development)',
+    ).optional(),
+    uploadToken: z.string().max(1024).refine(
+      value => !/[\r\n\u0000]/.test(value),
+      'diagnostics.uploadToken contains an invalid header character',
+    ).optional(),
+  }).strict().optional(),
   reconnect: reconnectSchema.optional(),
   codex: z.object({
     enabled: z.boolean().optional(),
@@ -297,6 +320,10 @@ export function resolveConfig(input: ConfigInput = {}, env: NodeJS.ProcessEnv = 
     forceRelay: parsed.forceRelay ?? false,
     rotatePinnedPeerKey: parsed.rotatePinnedPeerKey ?? false,
     logLevel: parsed.logLevel ?? 'info',
+    diagnostics: {
+      ...(parsed.diagnostics?.uploadUrl ? { uploadUrl: parsed.diagnostics.uploadUrl } : {}),
+      ...(parsed.diagnostics?.uploadToken ? { uploadToken: parsed.diagnostics.uploadToken } : {}),
+    },
     reconnect: {
       enabled: parsed.reconnect !== false,
       initialDelayMs,

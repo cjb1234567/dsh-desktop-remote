@@ -212,6 +212,12 @@
     directoryTruncated: "Only part of this directory could be shown.",
     pluginVersion: "Plugin {version}",
     harnessVersion: "Harness {version}",
+    pluginVersionMismatchTitle: "Plugin versions are different",
+    pluginVersionMismatchUpgradeRemote: "The remote plugin (v{remote}) and the local plugin (v{local}) are different versions. This may prevent the connection from working. Please upgrade the remote plugin so both sides use the same version.",
+    pluginVersionMismatchUpgradeLocal: "The remote plugin (v{remote}) and the local plugin (v{local}) are different versions. This may prevent the connection from working. Please upgrade the local plugin so both sides use the same version.",
+    pluginVersionMismatchUpgradeBoth: "The remote plugin (v{remote}) and the local plugin (v{local}) are different versions. This may prevent the connection from working. Please upgrade both sides to the same version.",
+    pluginVersionMismatchContinue: "Connect anyway",
+    pluginVersionMismatchCancel: "Cancel",
     existingWorkspaces: "DSH workspaces",
     remotePathPlaceholder: "/home/user/project",
     remotePathHint: "Enter an absolute directory path on the selected Host.",
@@ -346,7 +352,37 @@
     showAllCodexWorkspaces: "Show all CodeX workspaces",
     showAllCursorWorkspaces: "Show all Cursor workspaces",
     showAllOpencodeWorkspaces: "Show all OpenCode workspaces",
-    showAllPiWorkspaces: "Show all Pi workspaces"
+    showAllPiWorkspaces: "Show all Pi workspaces",
+    diagnosticsTitle: "Diagnostics logs",
+    diagnosticsHint: "Collects bounded connection diagnostics on this computer. Click Upload logs to send new entries directly to the configured developer log collector over HTTPS\u2014never to the Remote Host. Capture is limited to plugin records and DSH connection warnings; tokens, prompts and file contents are not intentionally recorded.",
+    diagnosticsCollectorUrl: "Log collector URL",
+    diagnosticsCollectorUrlHint: "Developer-operated HTTPS endpoint that accepts diagnostic uploads.",
+    diagnosticsUploadToken: "Upload token (optional)",
+    diagnosticsSaved: "Diagnostics setting saved.",
+    diagnosticsUpload: "Upload logs",
+    diagnosticsUploading: "Uploading\u2026",
+    diagnosticsUploaded: "Uploaded {count} diagnostic entries.",
+    diagnosticsUploadNothing: "No new diagnostic entries to upload.",
+    diagnosticsUploadNotConfigured: "Save a collector URL and upload token first.",
+    diagnosticsUploadUnauthorized: "The collector rejected the upload token (HTTP 401/403).",
+    diagnosticsUploadFailed: "Upload failed ({code}).",
+    feedbackOpen: "Feedback",
+    feedbackTitle: "Report an issue or share feedback",
+    feedbackHint: "Describe the problem or suggestion. If checked, recent diagnostics are submitted together with your feedback.",
+    feedbackPlaceholder: "What went wrong, or what could be better?",
+    feedbackIncludeDiagnostics: "Upload diagnostics with this feedback",
+    feedbackDiagnosticsHint: "Includes up to 200 recent diagnostic entries and does not trigger any background upload.",
+    feedbackSubmit: "Submit feedback",
+    feedbackSubmitting: "Submitting\u2026",
+    feedbackCancel: "Cancel",
+    feedbackEmpty: "Please enter your question or feedback.",
+    feedbackSubmitted: "Feedback submitted. Thank you.",
+    feedbackFailed: "Could not submit feedback ({code}).",
+    feedbackNotConfigured: "The feedback collector is not configured yet. Ask the developer to configure the upload URL and token.",
+    diagnosticsExport: "Export diagnostics",
+    diagnosticsExporting: "Preparing log file\u2026",
+    diagnosticsExported: "Diagnostics file downloaded.",
+    diagnosticsExportFailed: "Could not export diagnostics."
   }, zh = {
     lanTitle: "Remote DSH \u8FDE\u63A5",
     working: "\u6B63\u5728\u5E94\u7528\u8BBE\u7F6E\u6216\u5EFA\u7ACB\u8FDE\u63A5\u2026",
@@ -558,6 +594,12 @@
     directoryTruncated: "\u76EE\u5F55\u5185\u5BB9\u8F83\u591A\uFF0C\u76EE\u524D\u53EA\u663E\u793A\u4E86\u4E00\u90E8\u5206\u3002",
     pluginVersion: "\u63D2\u4EF6 {version}",
     harnessVersion: "Harness {version}",
+    pluginVersionMismatchTitle: "\u63D2\u4EF6\u7248\u672C\u4E0D\u4E00\u81F4",
+    pluginVersionMismatchUpgradeRemote: "\u8FDC\u7AEF\u63D2\u4EF6\uFF08v{remote}\uFF09\u4E0E\u672C\u5730\u63D2\u4EF6\uFF08v{local}\uFF09\u7248\u672C\u4E0D\u4E00\u81F4\uFF0C\u53EF\u80FD\u5BFC\u81F4\u65E0\u6CD5\u4F7F\u7528\uFF0C\u8BF7\u5347\u7EA7\u8FDC\u7AEF\u63D2\u4EF6\u786E\u4FDD\u4E24\u7AEF\u7248\u672C\u4E00\u81F4\u3002",
+    pluginVersionMismatchUpgradeLocal: "\u8FDC\u7AEF\u63D2\u4EF6\uFF08v{remote}\uFF09\u4E0E\u672C\u5730\u63D2\u4EF6\uFF08v{local}\uFF09\u7248\u672C\u4E0D\u4E00\u81F4\uFF0C\u53EF\u80FD\u5BFC\u81F4\u65E0\u6CD5\u4F7F\u7528\uFF0C\u8BF7\u5347\u7EA7\u672C\u5730\u63D2\u4EF6\u786E\u4FDD\u4E24\u7AEF\u7248\u672C\u4E00\u81F4\u3002",
+    pluginVersionMismatchUpgradeBoth: "\u8FDC\u7AEF\u63D2\u4EF6\uFF08v{remote}\uFF09\u4E0E\u672C\u5730\u63D2\u4EF6\uFF08v{local}\uFF09\u7248\u672C\u4E0D\u4E00\u81F4\uFF0C\u53EF\u80FD\u5BFC\u81F4\u65E0\u6CD5\u4F7F\u7528\uFF0C\u8BF7\u5C06\u4E24\u7AEF\u63D2\u4EF6\u5347\u7EA7\u5230\u540C\u4E00\u7248\u672C\u3002",
+    pluginVersionMismatchContinue: "\u4ECD\u7136\u8FDE\u63A5",
+    pluginVersionMismatchCancel: "\u53D6\u6D88",
     existingWorkspaces: "DSH \u5DE5\u4F5C\u533A",
     remotePathPlaceholder: "/home/user/project",
     remotePathHint: "\u8F93\u5165\u6240\u9009\u4E3B\u673A\u4E0A\u7684\u7EDD\u5BF9\u76EE\u5F55\u8DEF\u5F84\u3002",
@@ -692,7 +734,37 @@
     showAllCodexWorkspaces: "\u663E\u793A\u5168\u90E8 CodeX \u5DE5\u4F5C\u533A",
     showAllCursorWorkspaces: "\u663E\u793A\u5168\u90E8 Cursor \u5DE5\u4F5C\u533A",
     showAllOpencodeWorkspaces: "\u663E\u793A\u5168\u90E8 OpenCode \u5DE5\u4F5C\u533A",
-    showAllPiWorkspaces: "\u663E\u793A\u5168\u90E8 Pi \u5DE5\u4F5C\u533A"
+    showAllPiWorkspaces: "\u663E\u793A\u5168\u90E8 Pi \u5DE5\u4F5C\u533A",
+    diagnosticsTitle: "\u8BCA\u65AD\u65E5\u5FD7",
+    diagnosticsHint: "\u5728\u8FD9\u53F0\u7535\u8111\u4E0A\u4FDD\u7559\u6709\u9650\u7684\u8FDE\u63A5\u8BCA\u65AD\u8BB0\u5F55\u3002\u70B9\u51FB\u201C\u4E0A\u4F20\u65E5\u5FD7\u201D\u540E\uFF0C\u65B0\u8BB0\u5F55\u4F1A\u76F4\u63A5\u901A\u8FC7 HTTPS \u53D1\u7ED9\u914D\u7F6E\u7684\u5F00\u53D1\u8005\u65E5\u5FD7\u6536\u96C6\u670D\u52A1\uFF0C\u4E0D\u4F1A\u53D1\u9001\u5230\u8FDC\u7A0B Host\u3002\u6D4F\u89C8\u5668\u4FA7\u53EA\u91C7\u96C6\u63D2\u4EF6\u8BB0\u5F55\u548C DSH \u8FDE\u63A5\u544A\u8B66\uFF0C\u4E0D\u4F1A\u4E3B\u52A8\u8BB0\u5F55\u4EE4\u724C\u3001\u63D0\u793A\u8BCD\u6216\u6587\u4EF6\u5185\u5BB9\u3002",
+    diagnosticsCollectorUrl: "\u65E5\u5FD7\u6536\u96C6\u5730\u5740",
+    diagnosticsCollectorUrlHint: "\u5F00\u53D1\u8005\u63D0\u4F9B\u7684 HTTPS \u65E5\u5FD7\u63A5\u6536\u5730\u5740\u3002",
+    diagnosticsUploadToken: "\u4E0A\u4F20\u4EE4\u724C\uFF08\u53EF\u9009\uFF09",
+    diagnosticsSaved: "\u8BCA\u65AD\u65E5\u5FD7\u8BBE\u7F6E\u5DF2\u4FDD\u5B58\u3002",
+    diagnosticsUpload: "\u4E0A\u4F20\u65E5\u5FD7",
+    diagnosticsUploading: "\u6B63\u5728\u4E0A\u4F20\u2026",
+    diagnosticsUploaded: "\u5DF2\u4E0A\u4F20 {count} \u6761\u8BCA\u65AD\u65E5\u5FD7\u3002",
+    diagnosticsUploadNothing: "\u6CA1\u6709\u65B0\u7684\u8BCA\u65AD\u65E5\u5FD7\u53EF\u4E0A\u4F20\u3002",
+    diagnosticsUploadNotConfigured: "\u8BF7\u5148\u586B\u5199\u5E76\u4FDD\u5B58\u65E5\u5FD7\u6536\u96C6\u5730\u5740\u548C\u4E0A\u4F20\u4EE4\u724C\u3002",
+    diagnosticsUploadUnauthorized: "\u4E0A\u4F20\u4EE4\u724C\u65E0\u6548\u6216\u7F3A\u5931\uFF08HTTP 401/403\uFF09\u3002",
+    diagnosticsUploadFailed: "\u4E0A\u4F20\u5931\u8D25\uFF08{code}\uFF09\u3002",
+    feedbackOpen: "\u95EE\u9898\u53CD\u9988",
+    feedbackTitle: "\u95EE\u9898\u53CD\u9988\u4E0E\u610F\u89C1",
+    feedbackHint: "\u8BF7\u63CF\u8FF0\u9047\u5230\u7684\u95EE\u9898\u6216\u5EFA\u8BAE\u3002\u52FE\u9009\u540E\uFF0C\u6700\u8FD1\u7684\u8BCA\u65AD\u65E5\u5FD7\u4F1A\u4E0E\u53CD\u9988\u4E00\u8D77\u63D0\u4EA4\u3002",
+    feedbackPlaceholder: "\u53D1\u751F\u4E86\u4EC0\u4E48\u95EE\u9898\uFF0C\u6216\u8005\u5E0C\u671B\u600E\u4E48\u6539\u8FDB\uFF1F",
+    feedbackIncludeDiagnostics: "\u540C\u65F6\u4E0A\u4F20\u8BCA\u65AD\u65E5\u5FD7",
+    feedbackDiagnosticsHint: "\u6700\u591A\u9644\u5E26\u6700\u8FD1 200 \u6761\u8BCA\u65AD\u65E5\u5FD7\uFF1B\u4E0D\u4F1A\u89E6\u53D1\u540E\u53F0\u81EA\u52A8\u4E0A\u4F20\u3002",
+    feedbackSubmit: "\u63D0\u4EA4\u53CD\u9988",
+    feedbackSubmitting: "\u6B63\u5728\u63D0\u4EA4\u2026",
+    feedbackCancel: "\u53D6\u6D88",
+    feedbackEmpty: "\u8BF7\u586B\u5199\u95EE\u9898\u6216\u610F\u89C1\u3002",
+    feedbackSubmitted: "\u53CD\u9988\u5DF2\u63D0\u4EA4\uFF0C\u8C22\u8C22\u3002",
+    feedbackFailed: "\u63D0\u4EA4\u5931\u8D25\uFF08{code}\uFF09\u3002",
+    feedbackNotConfigured: "\u5C1A\u672A\u914D\u7F6E\u53CD\u9988\u6536\u96C6\u5730\u5740\uFF0C\u8BF7\u5148\u8BA9\u5F00\u53D1\u8005\u914D\u7F6E\u4E0A\u4F20\u5730\u5740\u548C\u4EE4\u724C\u3002",
+    diagnosticsExport: "\u5BFC\u51FA\u8BCA\u65AD\u65E5\u5FD7",
+    diagnosticsExporting: "\u6B63\u5728\u51C6\u5907\u65E5\u5FD7\u6587\u4EF6\u2026",
+    diagnosticsExported: "\u8BCA\u65AD\u65E5\u5FD7\u5DF2\u4E0B\u8F7D\u3002",
+    diagnosticsExportFailed: "\u5BFC\u51FA\u8BCA\u65AD\u65E5\u5FD7\u5931\u8D25\u3002"
   };
 
   // src/client/presentation.ts
@@ -1207,8 +1279,8 @@
   };
   function createRemotePluginOptions(React) {
     function RemotePluginOptions(props) {
-      let { t } = props, [localDeviceName, setLocalDeviceName] = React.useState(void 0), [loaded, setLoaded] = React.useState(!1), [writable, setWritable] = React.useState(!1), [terminalEnabled, setTerminalEnabled] = React.useState(!1), [remoteToolsEnabled, setRemoteToolsEnabled] = React.useState(!0), [acpBackends, setAcpBackends] = React.useState([]), [acpAvailability, setAcpAvailability] = React.useState({}), [acpChecking, setAcpChecking] = React.useState({}), [acpCheckResults, setAcpCheckResults] = React.useState({}), [settingsView, setSettingsView] = React.useState(void 0), [busy, setBusy] = React.useState(!1), [notice, setNotice] = React.useState(void 0), [error, setError] = React.useState(void 0), alive = React.useRef(!1), pending = React.useRef(!1), applyView = (view) => {
-        setTerminalEnabled(view.config.terminal?.enabled ?? !0), setRemoteToolsEnabled(view.config.remoteTools?.enabled ?? !0), setSettingsView(view), setAcpBackends((view.config.acp?.backends ?? []).map((item) => ({ id: item.id, enabled: item.enabled !== !1 }))), setAcpAvailability(view.acpAvailability ?? {}), setWritable(view.writable), setLocalDeviceName(view.deviceName), setLoaded(!0);
+      let { t } = props, [localDeviceName, setLocalDeviceName] = React.useState(void 0), [loaded, setLoaded] = React.useState(!1), [writable, setWritable] = React.useState(!1), [terminalEnabled, setTerminalEnabled] = React.useState(!1), [remoteToolsEnabled, setRemoteToolsEnabled] = React.useState(!0), [acpBackends, setAcpBackends] = React.useState([]), [acpAvailability, setAcpAvailability] = React.useState({}), [acpChecking, setAcpChecking] = React.useState({}), [acpCheckResults, setAcpCheckResults] = React.useState({}), [settingsView, setSettingsView] = React.useState(void 0), [busy, setBusy] = React.useState(!1), [notice, setNotice] = React.useState(void 0), [diagNotice, setDiagNotice] = React.useState(void 0), [diagError, setDiagError] = React.useState(void 0), [diagBusy, setDiagBusy] = React.useState(!1), [diagUploading, setDiagUploading] = React.useState(!1), [diagUrl, setDiagUrl] = React.useState(""), [diagToken, setDiagToken] = React.useState(""), [error, setError] = React.useState(void 0), alive = React.useRef(!1), pending = React.useRef(!1), applyView = (view) => {
+        setTerminalEnabled(view.config.terminal?.enabled ?? !0), setRemoteToolsEnabled(view.config.remoteTools?.enabled ?? !0), setSettingsView(view), setAcpBackends((view.config.acp?.backends ?? []).map((item) => ({ id: item.id, enabled: item.enabled !== !1 }))), setAcpAvailability(view.acpAvailability ?? {}), setWritable(view.writable), setLocalDeviceName(view.deviceName), setDiagUrl(view.config.diagnostics?.uploadUrl ?? ""), setDiagToken(view.config.diagnostics?.uploadToken ?? ""), setLoaded(!0);
       };
       React.useEffect(() => {
         alive.current = !0;
@@ -1257,6 +1329,64 @@
           setError(messageOf(reason));
         } finally {
           setBusy(!1);
+        }
+      }, saveDiagnostics = async (patch) => {
+        if (!pending.current) {
+          pending.current = !0, setBusy(!0), setError(void 0), setDiagError(void 0), setDiagNotice(void 0);
+          try {
+            let view = await props.control("settings.diagnostics.set", patch);
+            if (!alive.current) return;
+            applyView(view), setDiagNotice({ key: "diagnosticsSaved" });
+          } catch (reason) {
+            alive.current && setDiagError(messageOf(reason));
+          } finally {
+            pending.current = !1, alive.current && setBusy(!1);
+          }
+        }
+      }, exportDiagnostics = async () => {
+        if (!diagBusy) {
+          setDiagBusy(!0), setDiagError(void 0), setDiagNotice(void 0);
+          try {
+            await props.diagnostics?.flush();
+            let report = await props.control("diagnostics.export", {
+              browser: props.diagnostics?.unsent() ?? []
+            }), url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: "application/json" })), link = document.createElement("a");
+            link.href = url, link.download = `dsh-desktop-remote-diagnostics-${(/* @__PURE__ */ new Date()).toISOString().replace(/[:.]/g, "-")}.json`, document.body.appendChild(link), link.click(), link.remove(), window.setTimeout(() => URL.revokeObjectURL(url), 1e3), setDiagNotice({ key: "diagnosticsExported" });
+          } catch (reason) {
+            setDiagError(messageOf(reason));
+          } finally {
+            setDiagBusy(!1);
+          }
+        }
+      }, uploadDiagnostics = async () => {
+        if (!(diagBusy || diagUploading)) {
+          setDiagUploading(!0), setDiagError(void 0), setDiagNotice(void 0);
+          try {
+            let savedUrl = settingsView?.config.diagnostics?.uploadUrl ?? "", savedToken = settingsView?.config.diagnostics?.uploadToken ?? "";
+            if (diagUrl.trim() !== savedUrl || diagToken !== savedToken) {
+              let view = await props.control("settings.diagnostics.set", {
+                uploadUrl: diagUrl.trim(),
+                uploadToken: diagToken
+              });
+              if (!alive.current) return;
+              applyView(view);
+            }
+            await props.diagnostics?.flush();
+            let result = await props.control("diagnostics.uploadNow", {
+              browser: props.diagnostics?.unsent() ?? []
+            });
+            if (!alive.current) return;
+            if (!result.ok) {
+              let code = result.error ?? "INTERNAL_ERROR";
+              setDiagError(code === "NOT_CONFIGURED" ? t("diagnosticsUploadNotConfigured") : code === "HTTP_401" || code === "HTTP_403" ? t("diagnosticsUploadUnauthorized") : t("diagnosticsUploadFailed", { code }));
+              return;
+            }
+            result.entries === 0 ? setDiagNotice({ key: "diagnosticsUploadNothing" }) : setDiagNotice({ key: "diagnosticsUploaded", params: { count: result.entries } });
+          } catch (reason) {
+            alive.current && setDiagError(messageOf(reason));
+          } finally {
+            alive.current && setDiagUploading(!1);
+          }
         }
       }, acpSetting = React.createElement(
         "details",
@@ -1311,7 +1441,60 @@
         )
       );
       if (props.view === "summary") return React.createElement("span", null, t("pluginDescription"));
-      let permissions = React.createElement(
+      let diagnostics = React.createElement(
+        "section",
+        { className: "dshDesktopRemoteConnectionCard dshDesktopRemoteDiagnostics" },
+        React.createElement("h3", null, t("diagnosticsTitle")),
+        React.createElement("p", null, t("diagnosticsHint")),
+        React.createElement(
+          "label",
+          null,
+          React.createElement("span", null, t("diagnosticsCollectorUrl")),
+          React.createElement("input", {
+            type: "url",
+            value: diagUrl,
+            inputMode: "url",
+            autoComplete: "off",
+            spellCheck: !1,
+            placeholder: "https://example.com/dsh-diagnostics",
+            "aria-label": t("diagnosticsCollectorUrl"),
+            disabled: busy || !loaded || !writable,
+            onChange: (event) => setDiagUrl(event.target.value)
+          })
+        ),
+        React.createElement("p", null, t("diagnosticsCollectorUrlHint")),
+        React.createElement(
+          "label",
+          null,
+          React.createElement("span", null, t("diagnosticsUploadToken")),
+          React.createElement("input", {
+            type: "password",
+            value: diagToken,
+            autoComplete: "off",
+            spellCheck: !1,
+            "aria-label": t("diagnosticsUploadToken"),
+            disabled: busy || !loaded || !writable,
+            onChange: (event) => setDiagToken(event.target.value)
+          })
+        ),
+        React.createElement(
+          "div",
+          { className: "dshDesktopRemoteActions" },
+          React.createElement("button", { type: "button", disabled: busy || !loaded || !writable, onClick: () => void saveDiagnostics({ uploadUrl: diagUrl.trim(), uploadToken: diagToken }) }, t("save")),
+          React.createElement(
+            "button",
+            { type: "button", disabled: diagBusy || diagUploading || !loaded, onClick: () => void uploadDiagnostics() },
+            t(diagUploading ? "diagnosticsUploading" : "diagnosticsUpload")
+          ),
+          React.createElement(
+            "button",
+            { type: "button", disabled: diagBusy || diagUploading || !loaded, onClick: () => void exportDiagnostics() },
+            t(diagBusy ? "diagnosticsExporting" : "diagnosticsExport")
+          )
+        ),
+        diagError === void 0 ? null : React.createElement("p", { className: "dshDesktopRemoteError", role: "alert" }, diagError),
+        diagNotice === void 0 ? null : React.createElement("p", { className: "dshDesktopRemoteNotice", role: "status" }, t(diagNotice.key, diagNotice.params))
+      ), permissions = React.createElement(
         "section",
         { className: "dshDesktopRemoteConnectionCard dshDesktopRemoteLocalPermissions" },
         React.createElement("h3", null, t("lanLocalPermissions")),
@@ -1345,6 +1528,7 @@
           { className: "dshDesktopRemotePluginCardBody dshDesktopRemoteLanSettings" },
           React.createElement(LanSettingsPanel, { control: props.control, t, localDeviceName }),
           permissions,
+          loaded ? diagnostics : null,
           loaded ? acpSetting : null
         )
       );
@@ -1900,6 +2084,7 @@
       ".dshDesktopRemoteHeader{display:flex;align-items:center;justify-content:space-between}.dshDesktopRemoteHeader button{border:0;font-size:22px;padding:0 6px}",
       ".dshDesktopRemoteDevices{display:grid;gap:8px}.dshDesktopRemoteDevices p{margin:4px 0;color:var(--dsw-alias-label-secondary)}",
       ".dshDesktopRemoteError{margin:0;color:var(--dsw-alias-state-error-primary)}",
+      ".dshDesktopRemoteVersionDialog{gap:14px;box-sizing:border-box}.dshDesktopRemoteVersionTitle{font-size:15px;font-weight:600;line-height:1.5}.dshDesktopRemoteVersionDialog>p{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6;overflow-wrap:anywhere}.dshDesktopRemoteVersionActions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}.dshDesktopRemoteVersionActions>button{min-height:36px;padding:6px 14px;border-radius:8px;font:inherit;font-size:13px;line-height:1.5;cursor:pointer}.dshDesktopRemoteVersionActions>button:disabled{opacity:.5;cursor:default}.dshDesktopRemoteVersionActions>button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.dshDesktopRemoteDialog .dshDesktopRemoteVersionContinue{border-color:transparent;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1)}",
       ".dshDesktopRemoteHostAccount{display:grid;gap:8px;border-top:1px solid var(--dsw-alias-border-l3);padding-top:12px}.dshDesktopRemoteHostAccount p{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px}",
       ".dshDesktopRemoteLogin{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dshDesktopRemoteLogin button{grid-column:1/-1}",
       // The plugin manager already supplies DSH's detail page chrome and
@@ -1928,7 +2113,9 @@
       ".dshDesktopRemoteAcpList>.dshDesktopRemoteAuthorizationSetting{grid-template-columns:minmax(0,1fr) 190px 40px 56px;column-gap:18px}.dshDesktopRemoteAcpCheckCell{grid-column:2;display:flex;align-items:center;gap:10px;min-width:0}.dshDesktopRemoteAcpCheckLink,.dshDesktopRemoteAcpRemoveLink{justify-self:start}.dshDesktopRemoteAcpCheckResult{position:static}",
       ".dshDesktopRemoteAcpCheckLink.isPassed{color:var(--dsw-alias-state-success-primary)}.dshDesktopRemoteAcpCheckLink.isFailed{color:var(--dsw-alias-state-danger-primary)}.dshDesktopRemoteAcpCheckLink.isChecking{color:var(--dsw-alias-label-secondary)}",
       "@media(max-width:620px){.dshDesktopRemoteAcpAddForm{grid-template-columns:1fr}.dshDesktopRemoteAcpAddForm button{min-height:40px}}",
-      ".dshDesktopRemoteCodexWorkspaceGroup{margin-top:16px}.dshDesktopRemoteCodexWorkspaceGroup>.dshDesktopRemoteWorkspaceMore{box-sizing:border-box;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;border:0;border-bottom:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);padding:8px 4px;text-align:center;font-size:16px;cursor:pointer}.dshDesktopRemoteCodexWorkspaceList{min-height:0}.dshDesktopRemoteWorkspaceSourceHeading{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 7px}.dshDesktopRemoteWorkspaceSourceText{min-width:0;display:flex;flex-direction:column;gap:2px}.dshDesktopRemoteWorkspaceSourceText>strong{font-size:13px}.dshDesktopRemoteWorkspaceSourceText>small{color:var(--dsw-alias-label-secondary);font-size:11px}"
+      ".dshDesktopRemoteCodexWorkspaceGroup{margin-top:16px}.dshDesktopRemoteCodexWorkspaceGroup>.dshDesktopRemoteWorkspaceMore{box-sizing:border-box;width:100%;min-height:48px;display:flex;align-items:center;justify-content:center;border:0;border-bottom:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);padding:8px 4px;text-align:center;font-size:16px;cursor:pointer}.dshDesktopRemoteCodexWorkspaceList{min-height:0}.dshDesktopRemoteWorkspaceSourceHeading{min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 4px 7px}.dshDesktopRemoteWorkspaceSourceText{min-width:0;display:flex;flex-direction:column;gap:2px}.dshDesktopRemoteWorkspaceSourceText>strong{font-size:13px}.dshDesktopRemoteWorkspaceSourceText>small{color:var(--dsw-alias-label-secondary);font-size:11px}",
+      ".dshDesktopRemoteFeedbackButton{appearance:none;border:0;background:transparent;padding:0;font:inherit;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:400;cursor:pointer;white-space:nowrap;-webkit-app-region:no-drag}.dshDesktopRemoteFeedbackButton:hover:not(:disabled){color:var(--dsw-alias-label-primary);text-decoration:underline;text-underline-offset:3px}.dshDesktopRemoteFeedbackButton:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:3px;border-radius:3px}.dshDesktopRemoteFeedbackButton:disabled{opacity:.45;cursor:default}",
+      ".dshDesktopRemoteFeedbackDialog{width:min(520px,100%);gap:12px;box-sizing:border-box}.dshDesktopRemoteFeedbackDialog textarea{box-sizing:border-box;width:100%;min-height:132px;resize:vertical;font:inherit;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;padding:9px 10px;background:transparent;color:inherit}.dshDesktopRemoteFeedbackHint{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:1.6}.dshDesktopRemoteFeedbackCheck{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-secondary);cursor:pointer}.dshDesktopRemoteFeedbackCheck input{appearance:auto;box-sizing:border-box;width:16px;height:16px;padding:0;margin:0;flex:0 0 auto}"
     ].join(""), document.head.append(style), () => style.remove();
   }
   function installTerminalAvailabilityNotice(feed, t) {
@@ -1947,8 +2134,54 @@
     };
   }
 
+  // src/version.ts
+  var PLUGIN_VERSION = "0.3.3-beta.1";
+
   // src/client/icons.ts
   var deepSeekWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAACVBMVEUAAADy8vXx8fUsA3vyAAAAAXRSTlMAQObYZgAAAOxJREFUWMPtlsEOwyAMQxP+/6OnTZMGxHGcot3wDYgfhkJbs6urprzveGtu9d1NgEdto8w93GuA7zPS2RFg7ynsCOAokbtAmLr2YaeKgJ6fxpT8jCAC0qSqPyNoO5DXdvyouj4ClFAdYaDxK09uiBDCIYBf6CxLesnR0uF2pG+JmhCqrUb0AOvjjoQaYDTCEAAgMg5grhAeAQIB+/M15IcKlnUIp4CkTCd0AKb4zVsRSJVGYEVzT0agK107IMGMEurvromEpaX4wzk/IKw378kq4LafED6Oowxfk7AP2q8W16EdM3p29Eyvrv6vF0WIBfBziKyCAAAAAElFTkSuQmCC", gptWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEX////v7+++wMf////s7O3k5OTExcrX2Ny6vMTv8PPW19yXmqRqboJmaHd3eoaqrLPs7fGMjpfb3eKlpq1eYXOxs7pWWWd+gY5HSVdRVGVub3k+QU74+Pg4OkcvMT1ISlUoKjUiIy4fICueoKkaGyUSFB21Bp+qAAAAAXRSTlMAQObYZgAABChJREFUWMPtl916qjoQhlsdEwIECEgMYCBxx/u/xT1DrFUL1LO1DtY8LSLJvPnmB4gfH//sr7TPDfvdebf/xXZbkE/4zZ0MVhGHd9zJDsv+7F3//Z69tT5wljAu3tXw+TIlzXKJlhflYmJ+5uF5WpWhb54X+C/zZCmT2wJA4dJZwus0UYjIGqWyMhVbEp4yKNRRqlv0opW5PJLJ4rFJXvP4JKDRMqturBZjkMVJFYjR6iHQDQDI4+k2k51wZbWrqwp4mR/1CVYATyko9TFGxBUqL5IvMbXSWt0T8bkGgFLqgqZBI/Uxbx5UAxLaNcCNLBpttM7wbCc1pmJOpWAsDtey68UaQMyrFgb9uxLPjqg3+nGluyKN0XUdWw0BJ0NvTFFqgzpr9J+Dh4w0Ga1qkqBNswagxdRgFPAbgHRQG5jumGWyMxrTIaRRa4AzFs0YrNMXgI4MJWnsKYFhGNMnIh/mBOPsV8CZBFjN9w8ArowxnZzDr5IcvxTaKpxJCVsoI3SWysz1UM4AqQdzlCgho1IKrK+x1mKFzisANtgEU8E7GwHDgOqxe4w9tnM166wbaA2xBMBLrTWcAGYGdCiYVUJUrMCF+7l6gklrW1RwPi8ByjuActANqhKzVWoYrFGcCFzbDgNaBrTWpncFQMcI2DfWoAiDqRCiHcYM/ZdCEKkZqfR8spj4F0CiJjv2gHL6URNoCQDaYacL6O1oFDO2eQDUFP7AKdCRdC4CRDZaNifbjA41l/uYb/SZMAFNTBGzY7sG4J2jTsJgToOzIzXF3HZqBpSOAGduXbkGEKV1OqVGqRJpRxtvwbSw5IqAiUJItwBCOT9R32FCGo3nCkAN3t0UTBRC6zDONcBeOee9pr4T+ASbnDOdc5OmtREwEEB5w8Wqgt4bOV5c7Lt9iiK8zdP/IsBbutUGX4gNwEVCqd3FUt/xYnRWt7BvPBYQjwjAGXa3ASguHVAZ/WXKlA3eZDX1wRegFsr7E2wAlB9xFbx/7MV70kFT8aqNgLL3F8nFBmA3hrn/IJHjKJOK2oj1WI4Z4FzwN/81AOhgYD6v2xbIvaZIurLC9AfvB1WLTYAoXejF1xeBL5cpBIyEbmxkZymIXwDQh1BAfOrhI1lfwtgz8tozF5T4ttf3+32AyxC6klwAgw/YVTHpoK82xYt3wLP/Bw4AAI4D7/01TLKXBj9NEz2wEuGiKpoy68S/FwCLMQAZ3gXhihaCa25vQo6RyToOz9PE6wYjJgGi1YnqZX8qMIK+TDlnargGzSv4NvFjlwXf/nfLLMrAB4O/Xl3BH0d+RIASFgDA8IYMIXgr2+cBsbDdPSwAAHjSZFmb3txETCKIxc0uWwI8rxsLJcTiVndNwyMgKljbbNN2/zcEAja2+4RgIDYN2Bu/WtAOaEodnu2dnzz/7I/Y/w/LaEcX/MdfAAAAAElFTkSuQmCC";
+
+  // src/client/plugin-version.ts
+  function normalizedPluginVersion(value) {
+    if (value === void 0) return;
+    let normalized = value.trim().replace(/^v/i, "");
+    return normalized.length === 0 || normalized.length > 128 ? void 0 : normalized;
+  }
+  function parsePluginVersion(value) {
+    let match = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/u.exec(value);
+    if (match !== null)
+      return {
+        core: [Number(match[1]), Number(match[2]), Number(match[3])],
+        prerelease: match[4] === void 0 ? [] : match[4].split(".")
+      };
+  }
+  function comparePluginVersions(left, right) {
+    let a = parsePluginVersion(normalizedPluginVersion(left) ?? ""), b = parsePluginVersion(normalizedPluginVersion(right) ?? "");
+    if (a === void 0 || b === void 0) return;
+    for (let index = 0; index < 3; index += 1)
+      if (a.core[index] !== b.core[index]) return a.core[index] - b.core[index];
+    if (a.prerelease.length === 0 || b.prerelease.length === 0)
+      return a.prerelease.length === b.prerelease.length ? 0 : a.prerelease.length === 0 ? 1 : -1;
+    let length = Math.max(a.prerelease.length, b.prerelease.length);
+    for (let index = 0; index < length; index += 1) {
+      let x = a.prerelease[index], y = b.prerelease[index];
+      if (x === void 0) return -1;
+      if (y === void 0) return 1;
+      if (x === y) continue;
+      let xNumeric = /^\d+$/u.test(x), yNumeric = /^\d+$/u.test(y);
+      return xNumeric && yNumeric ? Number(x) - Number(y) : xNumeric !== yNumeric ? xNumeric ? -1 : 1 : x < y ? -1 : 1;
+    }
+    return 0;
+  }
+  function pluginVersionMismatch(localVersion, remoteVersion) {
+    let local = normalizedPluginVersion(localVersion), remote = normalizedPluginVersion(remoteVersion);
+    if (local === void 0 || remote === void 0 || local === remote) return;
+    let comparison = comparePluginVersions(remote, local);
+    return {
+      local,
+      remote,
+      suggestUpgrade: comparison === void 0 || comparison === 0 ? "both" : comparison < 0 ? "remote" : "local"
+    };
+  }
 
   // src/client/progress.ts
   function createRemoteProgressView(React) {
@@ -2034,19 +2267,19 @@
           if (typeof code == "string") return connectionErrorMessage(code, translate);
         }
         return messageOf(reason);
-      }, [open, setOpen] = React.useState(!1), [panelRefreshKey, setPanelRefreshKey] = React.useState(0), [panelBusy, setPanelBusy] = React.useState(!1), [status, setStatus] = React.useState(void 0), [selectedHost, setSelectedHost] = React.useState(void 0), [connectingHost, setConnectingHost] = React.useState(void 0), [workspaces, setWorkspaces] = React.useState([]), [codexWorkspaces, setCodexWorkspaces] = React.useState([]), [cursorWorkspaces, setCursorWorkspaces] = React.useState([]), [antigravityWorkspaces, setAntigravityWorkspaces] = React.useState([]), [piWorkspaces, setPiWorkspaces] = React.useState([]), [opencodeWorkspaces, setOpencodeWorkspaces] = React.useState([]), [claudeWorkspaces, setClaudeWorkspaces] = React.useState([]), [workspaceBackend, setWorkspaceBackend] = React.useState("harness"), [codexWorkspaceId, setCodexWorkspaceId] = React.useState(void 0), [cursorWorkspaceId, setCursorWorkspaceId] = React.useState(void 0), [antigravityWorkspaceId, setAntigravityWorkspaceId] = React.useState(void 0), [piWorkspaceId, setPiWorkspaceId] = React.useState(void 0), [opencodeWorkspaceId, setOpencodeWorkspaceId] = React.useState(void 0), [claudeWorkspaceId, setClaudeWorkspaceId] = React.useState(void 0), [directory, setDirectory] = React.useState(void 0), [path, setPath] = React.useState(""), [addingWorkspace, setAddingWorkspace] = React.useState(!1), [showAllWorkspaces, setShowAllWorkspaces] = React.useState(!1), workspaceListId = "dsh-desktop-remote-workspace-list", [showAllCodexWorkspaces, setShowAllCodexWorkspaces] = React.useState(!1), [devicesOpen, setDevicesOpen] = React.useState(!1), [showAllCursorWorkspaces, setShowAllCursorWorkspaces] = React.useState(!1), [showAllAntigravityWorkspaces, setShowAllAntigravityWorkspaces] = React.useState(!1), [showAllPiWorkspaces, setShowAllPiWorkspaces] = React.useState(!1), [showAllOpencodeWorkspaces, setShowAllOpencodeWorkspaces] = React.useState(!1), [showAllClaudeWorkspaces, setShowAllClaudeWorkspaces] = React.useState(!1), codexWorkspaceHeadingId = "dsh-remote-codex-workspace-heading", codexWorkspaceListId = "dsh-remote-codex-workspace-list", cursorWorkspaceHeadingId = "dsh-remote-cursor-workspace-heading", cursorWorkspaceListId = "dsh-remote-cursor-workspace-list", antigravityWorkspaceHeadingId = "dsh-remote-antigravity-workspace-heading", piWorkspaceHeadingId = "dsh-remote-pi-workspace-heading", opencodeWorkspaceHeadingId = "dsh-remote-opencode-workspace-heading", claudeWorkspaceHeadingId = "dsh-remote-claude-workspace-heading", antigravityWorkspaceListId = "dsh-remote-antigravity-workspace-list", piWorkspaceListId = "dsh-remote-pi-workspace-list", opencodeWorkspaceListId = "dsh-remote-opencode-workspace-list", claudeWorkspaceListId = "dsh-remote-claude-workspace-list", [busy, setBusy] = React.useState(!1), [progress, setProgress] = React.useState(void 0), progressRun = React.useRef(0), pageRef = React.useRef(null), [notice, setNotice] = React.useState(void 0), [error, setError] = React.useState(void 0);
-      React.useEffect(() => {
-        open || setDevicesOpen(!1);
+      }, [open, setOpen] = React.useState(!1), [panelRefreshKey, setPanelRefreshKey] = React.useState(0), [panelBusy, setPanelBusy] = React.useState(!1), [status, setStatus] = React.useState(void 0), [selectedHost, setSelectedHost] = React.useState(void 0), [connectingHost, setConnectingHost] = React.useState(void 0), [workspaces, setWorkspaces] = React.useState([]), [codexWorkspaces, setCodexWorkspaces] = React.useState([]), [cursorWorkspaces, setCursorWorkspaces] = React.useState([]), [antigravityWorkspaces, setAntigravityWorkspaces] = React.useState([]), [piWorkspaces, setPiWorkspaces] = React.useState([]), [opencodeWorkspaces, setOpencodeWorkspaces] = React.useState([]), [claudeWorkspaces, setClaudeWorkspaces] = React.useState([]), [workspaceBackend, setWorkspaceBackend] = React.useState("harness"), [codexWorkspaceId, setCodexWorkspaceId] = React.useState(void 0), [cursorWorkspaceId, setCursorWorkspaceId] = React.useState(void 0), [antigravityWorkspaceId, setAntigravityWorkspaceId] = React.useState(void 0), [piWorkspaceId, setPiWorkspaceId] = React.useState(void 0), [opencodeWorkspaceId, setOpencodeWorkspaceId] = React.useState(void 0), [claudeWorkspaceId, setClaudeWorkspaceId] = React.useState(void 0), [directory, setDirectory] = React.useState(void 0), [path, setPath] = React.useState(""), [addingWorkspace, setAddingWorkspace] = React.useState(!1), [showAllWorkspaces, setShowAllWorkspaces] = React.useState(!1), workspaceListId = "dsh-desktop-remote-workspace-list", [showAllCodexWorkspaces, setShowAllCodexWorkspaces] = React.useState(!1), [devicesOpen, setDevicesOpen] = React.useState(!1), [showAllCursorWorkspaces, setShowAllCursorWorkspaces] = React.useState(!1), [showAllAntigravityWorkspaces, setShowAllAntigravityWorkspaces] = React.useState(!1), [showAllPiWorkspaces, setShowAllPiWorkspaces] = React.useState(!1), [showAllOpencodeWorkspaces, setShowAllOpencodeWorkspaces] = React.useState(!1), [showAllClaudeWorkspaces, setShowAllClaudeWorkspaces] = React.useState(!1), codexWorkspaceHeadingId = "dsh-remote-codex-workspace-heading", codexWorkspaceListId = "dsh-remote-codex-workspace-list", cursorWorkspaceHeadingId = "dsh-remote-cursor-workspace-heading", cursorWorkspaceListId = "dsh-remote-cursor-workspace-list", antigravityWorkspaceHeadingId = "dsh-remote-antigravity-workspace-heading", piWorkspaceHeadingId = "dsh-remote-pi-workspace-heading", opencodeWorkspaceHeadingId = "dsh-remote-opencode-workspace-heading", claudeWorkspaceHeadingId = "dsh-remote-claude-workspace-heading", antigravityWorkspaceListId = "dsh-remote-antigravity-workspace-list", piWorkspaceListId = "dsh-remote-pi-workspace-list", opencodeWorkspaceListId = "dsh-remote-opencode-workspace-list", claudeWorkspaceListId = "dsh-remote-claude-workspace-list", [busy, setBusy] = React.useState(!1), [progress, setProgress] = React.useState(void 0), progressRun = React.useRef(0), pageRef = React.useRef(null), [notice, setNotice] = React.useState(void 0), [error, setError] = React.useState(void 0), [feedbackOpen, setFeedbackOpen] = React.useState(!1), [feedbackText, setFeedbackText] = React.useState(""), [feedbackIncludeDiagnostics, setFeedbackIncludeDiagnostics] = React.useState(!0), [feedbackBusy, setFeedbackBusy] = React.useState(!1), [feedbackError, setFeedbackError] = React.useState(void 0), [versionMismatch, setVersionMismatch] = React.useState(void 0), versionMismatchRef = React.useRef(void 0);
+      versionMismatchRef.current = versionMismatch, React.useEffect(() => {
+        open || (setDevicesOpen(!1), setVersionMismatch(void 0), setFeedbackOpen(!1), setFeedbackError(void 0));
       }, [open]), React.useEffect(() => {
         if (!open) return;
         let previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : void 0, frame = window.requestAnimationFrame(() => pageRef.current?.focus()), trapFocus = (event) => {
           if (event.key !== "Tab" || !pageRef.current) return;
-          let items = Array.from(pageRef.current.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]')).filter((item) => item.getClientRects().length > 0), first = items[0], last = items[items.length - 1];
+          let scope = document.querySelector(".dshDesktopRemoteVersionDialog, .dshDesktopRemoteFeedbackDialog") ?? pageRef.current, items = Array.from(scope.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]')).filter((item) => item.getClientRects().length > 0), first = items[0], last = items[items.length - 1];
           if (!first || !last) {
-            event.preventDefault(), pageRef.current.focus();
+            event.preventDefault(), scope.focus();
             return;
           }
-          event.shiftKey && (document.activeElement === first || document.activeElement === pageRef.current) ? (event.preventDefault(), last.focus()) : !event.shiftKey && (document.activeElement === last || !pageRef.current.contains(document.activeElement)) && (event.preventDefault(), first.focus());
+          event.shiftKey && (document.activeElement === first || document.activeElement === scope) ? (event.preventDefault(), last.focus()) : !event.shiftKey && (document.activeElement === last || !scope.contains(document.activeElement)) && (event.preventDefault(), first.focus());
         };
         return window.addEventListener("keydown", trapFocus), () => {
           window.cancelAnimationFrame(frame), window.removeEventListener("keydown", trapFocus), previousFocus?.isConnected && previousFocus.focus();
@@ -2055,6 +2288,14 @@
         if (!open) return;
         let closeOnEscape = (event) => {
           if (event.key === "Escape") {
+            if (versionMismatch !== void 0) {
+              event.preventDefault(), setVersionMismatch(void 0);
+              return;
+            }
+            if (feedbackOpen) {
+              event.preventDefault(), feedbackBusy || setFeedbackOpen(!1);
+              return;
+            }
             if (busy || panelBusy) {
               event.preventDefault();
               return;
@@ -2067,7 +2308,7 @@
           }
         };
         return window.addEventListener("keydown", closeOnEscape), () => window.removeEventListener("keydown", closeOnEscape);
-      }, [open, devicesOpen, busy, panelBusy]), React.useEffect(() => {
+      }, [open, devicesOpen, busy, panelBusy, versionMismatch, feedbackOpen, feedbackBusy]), React.useEffect(() => {
         if (!devicesOpen) return;
         let closeOnPointer = (event) => {
           let target = event.target;
@@ -2094,8 +2335,15 @@
           remoteActive && document.documentElement.classList.remove("dshDesktopRemoteTargetActive");
         };
       }, [status?.mode]);
-      let selectHost = async (host) => {
-        setBusy(!0), setError(void 0), setConnectingHost(host), setCodexWorkspaces([]), setCursorWorkspaces([]), setAntigravityWorkspaces([]), setPiWorkspaces([]), setOpencodeWorkspaces([]), setClaudeWorkspaces([]), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setShowAllCursorWorkspaces(!1), setShowAllAntigravityWorkspaces(!1), setShowAllPiWorkspaces(!1), setShowAllOpencodeWorkspaces(!1), setShowAllClaudeWorkspaces(!1);
+      let selectHost = async (host, options = {}) => {
+        if (options.skipVersionWarning !== !0) {
+          let mismatch = pluginVersionMismatch(PLUGIN_VERSION, host.clientVersion);
+          if (mismatch !== void 0) {
+            setError(void 0), setVersionMismatch({ host, mismatch });
+            return;
+          }
+        }
+        setVersionMismatch(void 0), setBusy(!0), setError(void 0), setConnectingHost(host), setCodexWorkspaces([]), setCursorWorkspaces([]), setAntigravityWorkspaces([]), setPiWorkspaces([]), setOpencodeWorkspaces([]), setClaudeWorkspaces([]), setShowAllWorkspaces(!1), setShowAllCodexWorkspaces(!1), setShowAllCursorWorkspaces(!1), setShowAllAntigravityWorkspaces(!1), setShowAllPiWorkspaces(!1), setShowAllOpencodeWorkspaces(!1), setShowAllClaudeWorkspaces(!1);
         try {
           let result = await runConnectHostProgress(
             status?.preferredTransports,
@@ -2242,6 +2490,36 @@
             setError(messageOf(reason)), setBusy(!1);
           }
         }
+      }, openFeedback = () => {
+        setFeedbackText(""), setFeedbackIncludeDiagnostics(!0), setFeedbackError(void 0), setFeedbackOpen(!0);
+      }, closeFeedback = () => {
+        feedbackBusy || (setFeedbackOpen(!1), setFeedbackError(void 0));
+      }, submitFeedback = async () => {
+        if (feedbackBusy) return;
+        let message = feedbackText.trim();
+        if (message === "") {
+          setFeedbackError(t("feedbackEmpty"));
+          return;
+        }
+        setFeedbackBusy(!0), setFeedbackError(void 0);
+        try {
+          feedbackIncludeDiagnostics && await props.diagnostics?.flush();
+          let result = await props.control("diagnostics.feedback", {
+            message,
+            includeDiagnostics: feedbackIncludeDiagnostics,
+            browser: feedbackIncludeDiagnostics ? props.diagnostics?.unsent() ?? [] : []
+          });
+          if (!result.ok) {
+            let code = result.error ?? "INTERNAL_ERROR";
+            setFeedbackError(code === "NOT_CONFIGURED" ? t("feedbackNotConfigured") : code === "INVALID_MESSAGE" ? t("feedbackEmpty") : t("feedbackFailed", { code }));
+            return;
+          }
+          setFeedbackOpen(!1), setFeedbackText(""), setFeedbackIncludeDiagnostics(!0), setNotice(t("feedbackSubmitted"));
+        } catch (reason) {
+          setFeedbackError(messageOf(reason));
+        } finally {
+          setFeedbackBusy(!1);
+        }
       }, remoteLabel = status?.mode === "remote" ? t("activeRemote", { name: status.target?.name ?? t("host") }) : t("remoteEntry"), remoteActionLabel = status?.mode === "remote" ? `Remote DSH \xB7 ${remoteLabel}` : "Remote DSH", visibleWorkspaces = showAllWorkspaces ? workspaces : workspaces.slice(0, 3), visibleCodexWorkspaces = showAllCodexWorkspaces ? codexWorkspaces : codexWorkspaces.slice(0, 3), visibleCursorWorkspaces = showAllCursorWorkspaces ? cursorWorkspaces : cursorWorkspaces.slice(0, 3), visibleAntigravityWorkspaces = showAllAntigravityWorkspaces ? antigravityWorkspaces : antigravityWorkspaces.slice(0, 3), visiblePiWorkspaces = showAllPiWorkspaces ? piWorkspaces : piWorkspaces.slice(0, 3), visibleOpencodeWorkspaces = showAllOpencodeWorkspaces ? opencodeWorkspaces : opencodeWorkspaces.slice(0, 3), visibleClaudeWorkspaces = showAllClaudeWorkspaces ? claudeWorkspaces : claudeWorkspaces.slice(0, 3), codexAvailable = status?.remoteFeatures?.codex === !0, cursorAvailable = status?.remoteFeatures?.cursor === !0, antigravityAvailable = status?.remoteFeatures?.antigravity === !0, piAvailable = status?.remoteFeatures?.pi === !0, opencodeAvailable = status?.remoteFeatures?.opencode === !0, claudeAvailable = status?.remoteFeatures?.claude === !0, selectedHostDetails = selectedHost === void 0 ? void 0 : [
         formatPlatform(selectedHost.platform),
         selectedHost.harnessVersion === void 0 ? void 0 : t("harnessVersion", { version: selectedHost.harnessVersion }),
@@ -2359,12 +2637,22 @@
                 "div",
                 { className: "dshDesktopRemotePageTitleRow" },
                 React.createElement("strong", null, selectedHost?.name ?? t("remoteTitle")),
-                selectedHost === void 0 ? React.createElement("a", {
-                  className: "dshDesktopRemoteStarLink",
-                  href: "https://github.com/cjb1234567/dsh-desktop-remote",
-                  target: "_blank",
-                  rel: "noreferrer"
-                }, t("starProject")) : null
+                selectedHost === void 0 ? React.createElement(
+                  React.Fragment,
+                  null,
+                  React.createElement("a", {
+                    className: "dshDesktopRemoteStarLink",
+                    href: "https://github.com/cjb1234567/dsh-desktop-remote",
+                    target: "_blank",
+                    rel: "noreferrer"
+                  }, t("starProject")),
+                  React.createElement("button", {
+                    type: "button",
+                    className: "dshDesktopRemoteFeedbackButton",
+                    disabled: busy || panelBusy || blocked,
+                    onClick: openFeedback
+                  }, t("feedbackOpen"))
+                ) : null
               ),
               React.createElement("p", null, selectedHostDetails ?? t("remoteDescription"))
             ),
@@ -2890,6 +3178,99 @@
             notice === void 0 ? null : React.createElement("p", { className: "dshDesktopRemoteNotice", role: "status" }, notice),
             error === void 0 ? null : React.createElement("p", { className: "dshDesktopRemoteError", role: "alert" }, error)
           )
+        )) : null,
+        versionMismatch === void 0 ? null : React.createElement("div", {
+          className: "dshDesktopRemoteBackdrop",
+          role: "presentation",
+          onMouseDown: (event) => {
+            event.target === event.currentTarget && setVersionMismatch(void 0);
+          }
+        }, React.createElement(
+          "section",
+          {
+            className: "dshDesktopRemoteDialog dshDesktopRemoteVersionDialog",
+            role: "alertdialog",
+            "aria-modal": !0,
+            "aria-label": t("pluginVersionMismatchTitle"),
+            tabIndex: -1
+          },
+          React.createElement("strong", { className: "dshDesktopRemoteVersionTitle" }, t("pluginVersionMismatchTitle")),
+          React.createElement("p", null, t(versionMismatch.mismatch.suggestUpgrade === "remote" ? "pluginVersionMismatchUpgradeRemote" : versionMismatch.mismatch.suggestUpgrade === "local" ? "pluginVersionMismatchUpgradeLocal" : "pluginVersionMismatchUpgradeBoth", {
+            local: versionMismatch.mismatch.local,
+            remote: versionMismatch.mismatch.remote
+          })),
+          React.createElement(
+            "div",
+            { className: "dshDesktopRemoteVersionActions" },
+            React.createElement("button", {
+              type: "button",
+              onClick: () => setVersionMismatch(void 0)
+            }, t("pluginVersionMismatchCancel")),
+            React.createElement("button", {
+              type: "button",
+              className: "dshDesktopRemoteVersionContinue",
+              autoFocus: !0,
+              onClick: () => {
+                let pending = versionMismatch;
+                setVersionMismatch(void 0), selectHost(pending.host, { skipVersionWarning: !0 });
+              }
+            }, t("pluginVersionMismatchContinue"))
+          )
+        )),
+        feedbackOpen ? React.createElement("div", {
+          className: "dshDesktopRemoteBackdrop",
+          role: "presentation",
+          onMouseDown: (event) => {
+            event.target === event.currentTarget && closeFeedback();
+          }
+        }, React.createElement(
+          "section",
+          {
+            className: "dshDesktopRemoteDialog dshDesktopRemoteFeedbackDialog",
+            role: "dialog",
+            "aria-modal": !0,
+            "aria-label": t("feedbackTitle"),
+            tabIndex: -1
+          },
+          React.createElement("strong", { className: "dshDesktopRemoteVersionTitle" }, t("feedbackTitle")),
+          React.createElement("p", { className: "dshDesktopRemoteFeedbackHint" }, t("feedbackHint")),
+          React.createElement("textarea", {
+            value: feedbackText,
+            maxLength: 4e3,
+            rows: 6,
+            placeholder: t("feedbackPlaceholder"),
+            "aria-label": t("feedbackPlaceholder"),
+            disabled: feedbackBusy,
+            onChange: (event) => setFeedbackText(event.target.value)
+          }),
+          React.createElement(
+            "label",
+            { className: "dshDesktopRemoteFeedbackCheck" },
+            React.createElement("input", {
+              type: "checkbox",
+              checked: feedbackIncludeDiagnostics,
+              disabled: feedbackBusy,
+              onChange: (event) => setFeedbackIncludeDiagnostics(event.target.checked)
+            }),
+            React.createElement("span", null, t("feedbackIncludeDiagnostics"))
+          ),
+          React.createElement("p", { className: "dshDesktopRemoteFeedbackHint" }, t("feedbackDiagnosticsHint")),
+          feedbackError === void 0 ? null : React.createElement("p", { className: "dshDesktopRemoteError", role: "alert" }, feedbackError),
+          React.createElement(
+            "div",
+            { className: "dshDesktopRemoteVersionActions" },
+            React.createElement("button", {
+              type: "button",
+              disabled: feedbackBusy,
+              onClick: closeFeedback
+            }, t("feedbackCancel")),
+            React.createElement("button", {
+              type: "button",
+              className: "dshDesktopRemoteVersionContinue",
+              disabled: feedbackBusy,
+              onClick: () => void submitFeedback()
+            }, t(feedbackBusy ? "feedbackSubmitting" : "feedbackSubmit"))
+          )
         )) : null
       );
     }
@@ -3210,6 +3591,106 @@
     });
   }
 
+  // src/client/diagnostics.ts
+  var BrowserDiagnostics = class {
+    constructor(send, maxEntries = 500) {
+      this.send = send;
+      this.maxEntries = maxEntries;
+    }
+    entries = [];
+    flushTimer;
+    interval;
+    flushing = !1;
+    stopped = !1;
+    restoreConsole;
+    unsubscribeState;
+    start(state) {
+      return this.stopped = !1, this.interval === void 0 && (this.interval = setInterval(() => {
+        this.flush();
+      }, 5e3)), this.restoreConsole === void 0 && this.installConnectionWarningCapture(), state !== void 0 && this.unsubscribeState === void 0 && this.subscribeConnectionState(state), () => this.stop();
+    }
+    stop() {
+      this.stopped = !0, this.interval !== void 0 && (clearInterval(this.interval), this.interval = void 0), this.flushTimer !== void 0 && (clearTimeout(this.flushTimer), this.flushTimer = void 0), this.restoreConsole?.(), this.restoreConsole = void 0, this.unsubscribeState?.(), this.unsubscribeState = void 0;
+    }
+    record(source, level, message, at = (/* @__PURE__ */ new Date()).toISOString()) {
+      let text = normalize(message);
+      if (text !== "") {
+        for (; this.entries.length >= this.maxEntries; ) this.entries.shift();
+        this.entries.push({ t: at, level, source: normalizeSource(source), message: text, sent: !1 }), this.scheduleFlush();
+      }
+    }
+    /** Entries not yet acknowledged by the local Host; used as an export fallback. */
+    unsent() {
+      return this.entries.filter((entry) => !entry.sent).map(({ t, level, source, message }) => ({ t, level, source, message }));
+    }
+    async flush() {
+      if (this.flushing || this.stopped) return;
+      let batch = this.entries.filter((entry) => !entry.sent).slice(0, 100);
+      if (batch.length !== 0) {
+        this.flushing = !0;
+        try {
+          await this.send(batch.map(({ t, level, source, message }) => ({ t, level, source, message })));
+          let delivered = new Set(batch);
+          for (let entry of batch) entry.sent = !0;
+          this.entries = this.entries.filter((entry) => !delivered.has(entry));
+        } catch {
+        } finally {
+          this.flushing = !1;
+        }
+      }
+    }
+    scheduleFlush() {
+      this.stopped || this.flushTimer !== void 0 || (this.flushTimer = setTimeout(() => {
+        this.flushTimer = void 0, this.flush();
+      }, 750));
+    }
+    installConnectionWarningCapture() {
+      let originalWarn = console.warn, originalError = console.error, capture = (level, original) => (...args) => {
+        if (typeof args[0] == "string" && args[0].startsWith("[connection]")) {
+          let text = args.map((value) => typeof value == "string" ? value : safeString(value)).join(" ");
+          this.record("browser.connection", level, text);
+        }
+        original.apply(console, args);
+      }, warnCapture = capture("warn", originalWarn), errorCapture = capture("error", originalError);
+      console.warn = warnCapture, console.error = errorCapture, this.restoreConsole = () => {
+        console.warn === warnCapture && (console.warn = originalWarn), console.error === errorCapture && (console.error = originalError);
+      };
+    }
+    subscribeConnectionState(state) {
+      let last = state.getSnapshot(), publish = () => {
+        let next = state.getSnapshot();
+        if (next === last) return;
+        let previous = last;
+        last = next, this.record(
+          "browser.connection",
+          next === "connected" ? "info" : "warn",
+          `DSH connection state: ${previous ?? "initial"} -> ${next ?? "unknown"}`
+        );
+      };
+      last !== void 0 && this.record("browser.connection", last === "connected" ? "info" : "warn", `DSH connection state: ${last}`);
+      try {
+        this.unsubscribeState = state.subscribe(publish);
+      } catch {
+        this.unsubscribeState = void 0;
+      }
+    }
+  };
+  function normalize(value) {
+    let collapsed = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]+/g, " ").trim();
+    return collapsed.length > 4e3 ? `${collapsed.slice(0, 3999)}\u2026` : collapsed;
+  }
+  function normalizeSource(value) {
+    return value.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 64) || "browser";
+  }
+  function safeString(value) {
+    if (value instanceof Error) return value.message;
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return String(value);
+    }
+  }
+
   // src/client.ts
   var clientModuleId = "dsh-desktop-remote", controlRouteBackoffStepsMs = [1e3, 2e3, 5e3, 1e4, 3e4], ControlRouteUnavailableError = class extends Error {
     constructor(message) {
@@ -3263,11 +3744,15 @@
             throw new ControlRouteUnavailableError(t("remoteControlUnavailable"));
           }
           return unwrapControlResult(result, t("remoteRequestFailed"));
-        }, statusFeed = createStatusFeed({
+        }, browserDiagnostics = new BrowserDiagnostics(async (entries) => {
+          await control("diagnostics.ingest", { entries });
+        });
+        ctx.effect(() => browserDiagnostics.start(ctx.connection.state), "dsh-desktop-remote: client diagnostics");
+        let statusFeed = createStatusFeed({
           url: STATUS_STREAM_PATH.slice(1),
           readStatus: () => control("status"),
           onFallback: (reason) => {
-            console.warn("dsh-desktop-remote: status event stream unavailable, polling status instead:", reason);
+            browserDiagnostics.record("browser.plugin", "warn", `status event stream unavailable; polling status instead: ${String(reason)}`), console.warn("dsh-desktop-remote: status event stream unavailable, polling status instead:", reason);
           }
         });
         ctx.effect(() => () => statusFeed.close(), "dsh-desktop-remote: status stream"), ctx.effect(() => {
@@ -3300,7 +3785,7 @@
                 });
               }
             }).catch((reason) => {
-              disposed || console.warn("remote workspace selection failed:", reason);
+              disposed || (browserDiagnostics.record("browser.plugin", "warn", `remote workspace selection failed: ${reason instanceof Error ? reason.message : String(reason)}`), console.warn("remote workspace selection failed:", reason));
             });
           };
           return control("status").then((status) => {
@@ -3399,18 +3884,19 @@
             control,
             statusFeed,
             subscribeOpen,
+            diagnostics: browserDiagnostics,
             openSettings: void 0
           })
         }, RemoteWorkspaceAction)), ctx.slots.inject("plugins.row.config", () => ctx.slots.register({
           name: "plugins.row.config",
           key: `${clientModuleId}#dsh-desktop-remote`,
           locale: localeNamespace,
-          inject: () => ({ control, statusFeed, onSignIn: openRemote })
+          inject: () => ({ control, statusFeed, onSignIn: openRemote, diagnostics: browserDiagnostics })
         }, RemotePluginOptions)), ctx.slots.inject("plugins.bundle.config", () => ctx.slots.register({
           name: "plugins.bundle.config",
           key: clientModuleId,
           locale: localeNamespace,
-          inject: () => ({ control, statusFeed, onSignIn: openRemote })
+          inject: () => ({ control, statusFeed, onSignIn: openRemote, diagnostics: browserDiagnostics })
         }, RemotePluginOptions));
       }
       function isMissingControlRoute(reason) {

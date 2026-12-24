@@ -14,6 +14,7 @@ DSH Desktop Remote 在已有 DeepSeek Harness 中提供远程工作环境入口�
 - [安装与连接](<installation.zh.md>)（[English](<installation.md>)）：两端安装、Host 监听、URL 导入、更新、卸载与排障。
 - [插件使用指南](<../packages/plugin/README.md>)：连接面板、配置示例、远程工具、文件、终端和预览权限。
 - [兼容性说明](<compatibility.zh.md>)（[English](<compatibility.md>)）：Host carrier、版本要求和实际能力边界。
+- [客户端诊断日志](<diagnostics.md>)：自动上传/手动导出、采集范围与远端日志位置。
 - [dsh-TUI](<dsh-tui.md>)：终端环境入口与当前限制。
 
 ## Agent 工作区

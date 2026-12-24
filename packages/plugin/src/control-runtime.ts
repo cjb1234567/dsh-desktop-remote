@@ -17,6 +17,8 @@ import { registerControlRoute, type HostWebServerLike } from './control-route.js
 import { ControlStatusStream } from './control-stream.js'
 import { codexBinaryCandidates } from './codex/domain.js'
 import { cursorBinaryCandidates } from './acp/gateway.js'
+import { PLUGIN_VERSION } from './version.js'
+import type { DiagnosticStore } from './diagnostics.js'
 
 export interface PluginSettingsView {
   config: Config
@@ -125,6 +127,7 @@ export class PluginControlRuntime {
       host: HostAuthorizationControl
     }>,
     private readonly onRemoteToolsChanged?: (enabled: boolean) => void | Promise<void>,
+    private readonly diagnostics?: DiagnosticStore,
   ) {
     this.config = { ...config, serverUrl: undefined }
   }
@@ -169,6 +172,35 @@ export class PluginControlRuntime {
         throw new ClientModeError('METHOD_NOT_ALLOWED', 'LAN connections use IP and port; account registration is unavailable.')
       }
       if (endpoint === 'settings.development.set') return ok(await this.setDevelopment(payload))
+      if (endpoint === 'settings.diagnostics.set') return ok(await this.setDiagnostics(payload))
+      if (endpoint === 'diagnostics.ingest') {
+        if (this.diagnostics === undefined) throw new ClientModeError('FEATURE_NOT_SUPPORTED', 'Client diagnostics are unavailable.')
+        return ok(this.diagnostics.ingestBrowser(payload))
+      }
+      if (endpoint === 'diagnostics.export') {
+        if (this.diagnostics === undefined) throw new ClientModeError('FEATURE_NOT_SUPPORTED', 'Client diagnostics are unavailable.')
+        const value = isRecord(payload) ? payload : {}
+        if (value.browser !== undefined) this.diagnostics.ingestBrowser({ entries: value.browser })
+        return ok(this.diagnosticsReport())
+      }
+      if (endpoint === 'diagnostics.uploadNow') {
+        if (this.diagnostics === undefined) throw new ClientModeError('FEATURE_NOT_SUPPORTED', 'Client diagnostics are unavailable.')
+        const value = isRecord(payload) ? payload : {}
+        if (value.browser !== undefined) this.diagnostics.ingestBrowser({ entries: value.browser })
+        if (this.client === undefined) throw new ClientModeError('FEATURE_NOT_SUPPORTED', 'Client diagnostics upload is unavailable.')
+        return ok(await this.client.uploadDiagnosticsNow())
+      }
+      if (endpoint === 'diagnostics.feedback') {
+        if (this.diagnostics === undefined) throw new ClientModeError('FEATURE_NOT_SUPPORTED', 'Client diagnostics are unavailable.')
+        const value = record(payload)
+        if (typeof value.message !== 'string') throw new ClientModeError('INVALID_MESSAGE', 'Feedback text is required.')
+        if (value.includeDiagnostics !== undefined && typeof value.includeDiagnostics !== 'boolean') {
+          throw new ClientModeError('INVALID_MESSAGE', 'The diagnostics upload switch must be a boolean.')
+        }
+        if (value.browser !== undefined) this.diagnostics.ingestBrowser({ entries: value.browser })
+        if (this.client === undefined) throw new ClientModeError('FEATURE_NOT_SUPPORTED', 'Feedback submission is unavailable.')
+        return ok(await this.client.submitDiagnosticsFeedback(value.message, value.includeDiagnostics !== false))
+      }
       if (endpoint === 'settings.get') return ok(await this.settingsView())
       if (endpoint === 'settings.configure') return ok(await this.configure(payload))
       if (endpoint === 'settings.server.set') return ok(await this.setServer(payload))
@@ -432,6 +464,51 @@ export class PluginControlRuntime {
     return this.settingsView()
   }
 
+  private async setDiagnostics(payload: unknown): Promise<PluginSettingsView> {
+    if (this.settings === undefined) throw new ClientModeError('SETTINGS_UNAVAILABLE', 'DSH user settings are unavailable in this profile.')
+    const value = record(payload)
+    if (value.uploadUrl !== undefined && typeof value.uploadUrl !== 'string') throw new ClientModeError('INVALID_MESSAGE', 'The diagnostics collector URL must be a string.')
+    if (value.uploadToken !== undefined && typeof value.uploadToken !== 'string') throw new ClientModeError('INVALID_MESSAGE', 'The diagnostics upload token must be a string.')
+    if (value.uploadUrl === undefined && value.uploadToken === undefined) {
+      throw new ClientModeError('INVALID_MESSAGE', 'A diagnostics setting is required.')
+    }
+    const current = editableConfig(this.currentConfig())
+    const previous = this.currentConfig().diagnostics
+    const uploadUrl = value.uploadUrl === undefined ? previous.uploadUrl : value.uploadUrl.trim()
+    const uploadToken = value.uploadToken === undefined ? previous.uploadToken : value.uploadToken
+    let next: ResolvedConfig
+    try {
+      next = resolveConfig({
+        ...current,
+        diagnostics: {
+          ...(uploadUrl ? { uploadUrl } : {}),
+          ...(uploadToken ? { uploadToken } : {}),
+        },
+      })
+    } catch {
+      // Schema errors may echo the input; never return raw collector credentials.
+      throw new ClientModeError('INVALID_MESSAGE', 'The diagnostics settings are invalid. Use an HTTPS collector URL.')
+    }
+    await this.replaceSettings(editableConfig(next))
+    this.config = { ...next, serverUrl: undefined }
+    this.client?.setDiagnosticsConfig(next.diagnostics)
+    return this.settingsView()
+  }
+
+  private diagnosticsReport(): unknown {
+    const store = this.diagnostics
+    if (store === undefined) throw new ClientModeError('FEATURE_NOT_SUPPORTED', 'Client diagnostics are unavailable.')
+    return {
+      schemaVersion: 1,
+      generatedAt: new Date().toISOString(),
+      pluginVersion: PLUGIN_VERSION,
+      runtime: { platform: process.platform, arch: process.arch, node: process.version },
+      ...(this.client?.diagnosticState() ?? {}),
+      retention: store.stats(),
+      entries: store.snapshot(),
+    }
+  }
+
   private async setCodex(payload: unknown): Promise<PluginSettingsView> {
     if (this.settings === undefined) {
       throw new ClientModeError('SETTINGS_UNAVAILABLE', 'DSH user settings are unavailable in this profile.')
@@ -636,6 +713,10 @@ function editableConfig(config: ResolvedConfig): Config {
     loopback: config.loopback,
     forceRelay: config.forceRelay,
     logLevel: config.logLevel,
+    diagnostics: {
+      ...(config.diagnostics.uploadUrl ? { uploadUrl: config.diagnostics.uploadUrl } : {}),
+      ...(config.diagnostics.uploadToken ? { uploadToken: config.diagnostics.uploadToken } : {}),
+    },
     reconnect: config.reconnect.enabled
       ? {
           initialDelayMs: config.reconnect.initialDelayMs,

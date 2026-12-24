@@ -30,6 +30,7 @@ import {
   type TuiRemoteTarget,
 } from './tui-command.js'
 import { runHmrSafe, type HmrContextLike } from './hmr-safe-settings.js'
+import { DiagnosticStore } from './diagnostics.js'
 
 declare module '@deepseek-ai/cordis' {
   interface Events {
@@ -187,6 +188,7 @@ async function activate(
   // QR-authorized Host is enabled against the hosted Server by default.
   const config: ResolvedConfig = { ...resolvedConfig, serverUrl: undefined }
   const defaultIdentityDirectory = new IdentityStore().directory
+  const diagnostics = new DiagnosticStore()
   // Mirrors SafeLogger output to the process stdout/stderr as well as the DSH
   // logger: the web process stdout is captured by the Desktop shell into
   // desktop.log, so remote RPC/transport diagnostics stay greppable there.
@@ -195,7 +197,7 @@ async function activate(
     info: message => { ctx.logger.info(message); console.info(message) },
     warn: message => { ctx.logger.warn(message); console.warn(message) },
     error: message => { ctx.logger.error(message); console.error(message) },
-  }, config.logLevel)
+  }, config.logLevel, (level, line) => { diagnostics.record('host', level, line) })
   // The official Typert gateway (`typertGateway` from dsh-api-gateway) is the
   // dispatch path behind `/api/commands/*` on the host. It is an explicit
   // activation dependency so a peer bridge never silently omits commands.
@@ -277,6 +279,8 @@ async function activate(
         nativeTypertGateway,
         logger,
         runtime,
+        undefined,
+        diagnostics,
       )
     }
 
@@ -328,7 +332,7 @@ async function activate(
       ? undefined
       : clientRuntime, config.enabled && (config.remoteTools?.enabled ?? true))
   const controlRuntime = new PluginControlRuntime(config, defaultIdentityDirectory, settingsBinding, clientRuntime, runtime, replaceServer,
-    enabled => remoteTools.setEnabled(enabled))
+    enabled => remoteTools.setEnabled(enabled), diagnostics)
   const hmr = ctx.get('hmr', false) as HmrContextLike | undefined
   const scheduleExternalSettings = (): void => {
     // Never await runtime replacement from Loader reconciliation: shutdown can

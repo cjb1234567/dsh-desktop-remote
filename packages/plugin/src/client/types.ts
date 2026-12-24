@@ -193,6 +193,10 @@ interface PluginSettings {
   remoteTools?: { enabled?: boolean }
   forceRelay?: boolean
   logLevel?: 'debug' | 'info' | 'warn' | 'error'
+  diagnostics?: {
+    uploadUrl?: string
+    uploadToken?: string
+  }
   reconnect?: boolean | {
     enabled?: boolean
     initialDelayMs?: number

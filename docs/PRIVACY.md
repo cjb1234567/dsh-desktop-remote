@@ -1,6 +1,6 @@
 # DSH Desktop Remote 隐私说明 / Privacy
 
-更新日期 / Updated: 2026-12-09
+更新日期 / Updated: 2026-12-23
 
 ## 适用范围
 
@@ -15,6 +15,8 @@
 - Host 的版本、能力、工作区与会话元数据。
 - 用户主动请求或提交的远程会话内容、Prompt、模型选择、工具结果、审批与问答响应。
 - 用户打开的工作区目录、文件预览、上传/下载内容，以及启用后的终端输入输出和明确授权的开发服务流量。
+- 用户在插件设置页点击「上传日志」时，插件产生的有界 `[dsh-desktop-remote]` 诊断行、DSH 原生 `[connection]` 告警和连接状态变化会直接通过 HTTPS 发送到配置的开发者收集服务（不发送到远程 Host）；可选的上传令牌以明文保存在本机 profile 中。浏览器侧不会采集任意控制台输出或会话正文。详见[诊断日志](<diagnostics.md>)。
+- 用户主动提交问题反馈时，反馈正文会发送到开发者收集服务；「同时上传诊断日志」默认勾选，提交时会一并发送最近最多 200 条诊断条目（最多 64 KiB），取消勾选则只发送反馈正文。反馈和随附诊断保存于收集端的 D1 数据库，按收集端保留策略清理。详见[问题反馈](<diagnostics.md>)。
 
 远程工作不意味着只传输设备状态：为在本机展示原生 UI，相关会话、源码、文件与工具内容可能由 Host 传输到客户端。仅连接可信电脑，并注意客户端的屏幕、剪贴板、下载文件和浏览器环境。
 
@@ -37,6 +39,8 @@
 - 在 Host 关闭监听可停止接受该 LAN 入口的连接；不需要时保持关闭。
 - 删除客户端保存连接不会撤销另一份已分享令牌，撤销凭据应在 Host 轮换令牌。
 - 在 Host 本地关闭远程终端或远程工具；开发预览仅明确放行所需端口。
+- 不点击「上传日志」不会发送诊断日志；清空日志收集地址可移除配置。手动导出的报告可自行删除。
+- 提交问题反馈前可取消「同时上传诊断日志」；反馈正文由用户主动提供，请仅填写愿意分享给开发者的信息。
 - 卸载使用官方插件管理。卸载不保证删除所有设置、身份文件、下载副本、Host 工作区和 Harness 会话。
 - 需要清理数据时，先断开连接并备份必要项目，再针对实际 profile 的配置、身份存储和用户文件分别处理，避免误删工作区。
 
@@ -51,6 +55,10 @@ This notice covers the LAN remote UI and working-environment connection provided
 ### Data handled
 
 The plugin handles local device/network settings, saved Host addresses and tokens, local identity and pinned peer information, Host capabilities and workspace/session metadata. To display and operate the native interface, it also transports the session content, prompts, tool results, model selections, approvals, file previews/transfers, terminal input/output and explicitly authorized development-service traffic involved in your requests.
+
+When the user clicks **Upload logs** in plugin settings, bounded `[dsh-desktop-remote]` diagnostic lines, DSH native `[connection]` warnings and connection-state transitions are sent directly over HTTPS to the configured developer-operated collector, never to the Remote Host. The optional upload token is stored in plaintext in the local profile. Browser capture never includes arbitrary console output or conversation bodies. See [diagnostics](<diagnostics.md>) for details.
+
+When the user submits the optional feedback form, the feedback text is sent to the developer's collector. **Upload diagnostics with this feedback** is checked by default and attaches at most 200 recent diagnostic entries (up to 64 KiB); unchecking it sends feedback text only. Feedback and attached diagnostics are stored in the collector's D1 database under its retention policy. See [feedback](<diagnostics.md>).
 
 Remote UI access is not metadata-only: source code, files and conversations may reach the client. Connect only trusted computers and consider their screen, clipboard, downloads and browser environment.
 
@@ -67,6 +75,10 @@ Host Agent calls to models, tools or other plugins remain subject to their own c
 ### Your controls
 
 Stop the Host listener when it is not needed. Rotate the Host token to revoke a shared credential; deleting a saved client connection is not revocation. Control remote terminals and tools locally, and authorize only required preview ports.
+
+No diagnostics are sent unless **Upload logs** is clicked; clear the collector URL to remove the configuration. Delete manually exported reports as needed.
+
+Uncheck **Upload diagnostics with this feedback** before submitting if you only want to send feedback text; include only information you are willing to share with the developer.
 
 Remove the plugin through official plugin management. Removal does not guarantee erasure of configuration, identities, downloaded copies, Host projects or Harness sessions. Back up necessary data before separately cleaning the relevant profile and user files.
 

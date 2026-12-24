@@ -1,7 +1,9 @@
 import type { Translate } from '../client-locale.js'
 import type { StatusFeed } from '../status-stream.js'
+import { PLUGIN_VERSION } from '../version.js'
 import { deepSeekWorkspaceIcon, gptWorkspaceIcon } from './icons.js'
 import { pendingWorkspaceSelectionKey } from './navigation.js'
+import { pluginVersionMismatch, type PluginVersionMismatch } from './plugin-version.js'
 import { connectedClientModeLabel, connectedProgress, connectionErrorMessage, formatPlatform, messageOf } from './presentation.js'
 import { createRemoteProgressView, runConnectHostProgress } from './progress.js'
 import { createLanSettingsPanel } from './settings.js'
@@ -26,6 +28,7 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
     subscribeOpen: (listener: () => void) => () => void
     t: Translate
     openSettings?: () => void
+    diagnostics?: { flush(): Promise<void>; unsent(): unknown[] }
   }): unknown {
     const { t } = props
     const connectionErrorMessageFor = (reason: unknown, translate: Translate): string => {
@@ -87,10 +90,21 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
     const pageRef = React.useRef<HTMLElement | null>(null)
     const [notice, setNotice] = React.useState<string | undefined>(undefined)
     const [error, setError] = React.useState<string | undefined>(undefined)
+    const [feedbackOpen, setFeedbackOpen] = React.useState(false)
+    const [feedbackText, setFeedbackText] = React.useState('')
+    const [feedbackIncludeDiagnostics, setFeedbackIncludeDiagnostics] = React.useState(true)
+    const [feedbackBusy, setFeedbackBusy] = React.useState(false)
+    const [feedbackError, setFeedbackError] = React.useState<string | undefined>(undefined)
+    const [versionMismatch, setVersionMismatch] = React.useState<{ host: RemoteDevice; mismatch: PluginVersionMismatch } | undefined>(undefined)
+    const versionMismatchRef = React.useRef<{ host: RemoteDevice; mismatch: PluginVersionMismatch } | undefined>(undefined)
+    versionMismatchRef.current = versionMismatch
 
     React.useEffect(() => {
       if (!open) {
         setDevicesOpen(false)
+        setVersionMismatch(undefined)
+        setFeedbackOpen(false)
+        setFeedbackError(undefined)
       }
     }, [open])
 
@@ -100,13 +114,15 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
       const frame = window.requestAnimationFrame(() => pageRef.current?.focus())
       const trapFocus = (event: KeyboardEvent): void => {
         if (event.key !== 'Tab' || !pageRef.current) return
-        const items = Array.from(pageRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]'))
+        // Keep keyboard focus inside the version-warning dialog while it is up.
+        const scope = document.querySelector<HTMLElement>('.dshDesktopRemoteVersionDialog, .dshDesktopRemoteFeedbackDialog') ?? pageRef.current
+        const items = Array.from(scope.querySelectorAll<HTMLElement>('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), summary, [tabindex="0"]'))
           .filter(item => item.getClientRects().length > 0)
         const first = items[0], last = items[items.length - 1]
-        if (!first || !last) { event.preventDefault(); pageRef.current.focus(); return }
-        if (event.shiftKey && (document.activeElement === first || document.activeElement === pageRef.current)) {
+        if (!first || !last) { event.preventDefault(); scope.focus(); return }
+        if (event.shiftKey && (document.activeElement === first || document.activeElement === scope)) {
           event.preventDefault(); last.focus()
-        } else if (!event.shiftKey && (document.activeElement === last || !pageRef.current.contains(document.activeElement))) {
+        } else if (!event.shiftKey && (document.activeElement === last || !scope.contains(document.activeElement))) {
           event.preventDefault(); first.focus()
         }
       }
@@ -122,6 +138,16 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
       if (!open) return
       const closeOnEscape = (event: KeyboardEvent): void => {
         if (event.key !== 'Escape') return
+        if (versionMismatch !== undefined) {
+          event.preventDefault()
+          setVersionMismatch(undefined)
+          return
+        }
+        if (feedbackOpen) {
+          event.preventDefault()
+          if (!feedbackBusy) setFeedbackOpen(false)
+          return
+        }
         if (busy || panelBusy) { event.preventDefault(); return }
         if (devicesOpen) {
           event.stopPropagation()
@@ -132,7 +158,7 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
       }
       window.addEventListener('keydown', closeOnEscape)
       return () => window.removeEventListener('keydown', closeOnEscape)
-    }, [open, devicesOpen, busy, panelBusy])
+    }, [open, devicesOpen, busy, panelBusy, versionMismatch, feedbackOpen, feedbackBusy])
 
     React.useEffect(() => {
       if (!devicesOpen) return
@@ -181,7 +207,18 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
       }
     }, [status?.mode])
 
-    const selectHost = async (host: RemoteDevice): Promise<void> => {
+    const selectHost = async (host: RemoteDevice, options: { skipVersionWarning?: boolean } = {}): Promise<void> => {
+      if (options.skipVersionWarning !== true) {
+        const mismatch = pluginVersionMismatch(PLUGIN_VERSION, host.clientVersion)
+        if (mismatch !== undefined) {
+          // Only warn: this remote plugin may still be able to serve the
+          // connection. Let the user decide whether to continue anyway.
+          setError(undefined)
+          setVersionMismatch({ host, mismatch })
+          return
+        }
+      }
+      setVersionMismatch(undefined)
       setBusy(true)
       setError(undefined)
       setConnectingHost(host)
@@ -559,6 +596,53 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
       }
     }
 
+    const openFeedback = (): void => {
+      setFeedbackText('')
+      setFeedbackIncludeDiagnostics(true)
+      setFeedbackError(undefined)
+      setFeedbackOpen(true)
+    }
+    const closeFeedback = (): void => {
+      if (feedbackBusy) return
+      setFeedbackOpen(false)
+      setFeedbackError(undefined)
+    }
+    const submitFeedback = async (): Promise<void> => {
+      if (feedbackBusy) return
+      const message = feedbackText.trim()
+      if (message === '') {
+        setFeedbackError(t('feedbackEmpty'))
+        return
+      }
+      setFeedbackBusy(true)
+      setFeedbackError(undefined)
+      try {
+        if (feedbackIncludeDiagnostics) await props.diagnostics?.flush()
+        const result = await props.control<{ ok: boolean; diagnosticCount?: number; error?: string }>('diagnostics.feedback', {
+          message,
+          includeDiagnostics: feedbackIncludeDiagnostics,
+          browser: feedbackIncludeDiagnostics ? (props.diagnostics?.unsent() ?? []) : [],
+        })
+        if (!result.ok) {
+          const code = result.error ?? 'INTERNAL_ERROR'
+          setFeedbackError(code === 'NOT_CONFIGURED'
+            ? t('feedbackNotConfigured')
+            : code === 'INVALID_MESSAGE'
+              ? t('feedbackEmpty')
+              : t('feedbackFailed', { code }))
+          return
+        }
+        setFeedbackOpen(false)
+        setFeedbackText('')
+        setFeedbackIncludeDiagnostics(true)
+        setNotice(t('feedbackSubmitted'))
+      } catch (reason) {
+        setFeedbackError(messageOf(reason))
+      } finally {
+        setFeedbackBusy(false)
+      }
+    }
+
     const remoteLabel = status?.mode === 'remote'
       ? t('activeRemote', { name: status.target?.name ?? t('host') })
       : t('remoteEntry')
@@ -686,12 +770,19 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
           React.createElement('div', { className: 'dshDesktopRemotePageIntro' },
             React.createElement('div', { className: 'dshDesktopRemotePageTitleRow' },
               React.createElement('strong', null, selectedHost?.name ?? t('remoteTitle')),
-              selectedHost === undefined ? React.createElement('a', {
-                className: 'dshDesktopRemoteStarLink',
-                href: 'https://github.com/cjb1234567/dsh-desktop-remote',
-                target: '_blank',
-                rel: 'noreferrer',
-              }, t('starProject')) : null),
+              selectedHost === undefined ? React.createElement(React.Fragment, null,
+                React.createElement('a', {
+                  className: 'dshDesktopRemoteStarLink',
+                  href: 'https://github.com/cjb1234567/dsh-desktop-remote',
+                  target: '_blank',
+                  rel: 'noreferrer',
+                }, t('starProject')),
+                React.createElement('button', {
+                  type: 'button',
+                  className: 'dshDesktopRemoteFeedbackButton',
+                  disabled: busy || panelBusy || blocked,
+                  onClick: openFeedback,
+                }, t('feedbackOpen'))) : null),
             React.createElement('p', null, selectedHostDetails ?? t('remoteDescription'))),
           React.createElement('div', { className: 'dshDesktopRemotePageActions' },
             selectedHost === undefined ? null : React.createElement('button', {
@@ -1134,7 +1225,86 @@ export function createRemoteWorkspaceAction(React: ClientReact) {
                       onClick: () => void openWorkspace(),
                     }, t(busy ? 'openingWorkspace' : addingWorkspace ? 'confirmAddWorkspace' : 'openWorkspace')))))),
           notice === undefined ? null : React.createElement('p', { className: 'dshDesktopRemoteNotice', role: 'status' }, notice),
-              error === undefined ? null : React.createElement('p', { className: 'dshDesktopRemoteError', role: 'alert' }, error)))))
+              error === undefined ? null : React.createElement('p', { className: 'dshDesktopRemoteError', role: 'alert' }, error)))),
+      versionMismatch === undefined ? null : React.createElement('div', {
+        className: 'dshDesktopRemoteBackdrop',
+        role: 'presentation',
+        onMouseDown: (event: MouseEvent) => { if (event.target === event.currentTarget) setVersionMismatch(undefined) },
+      }, React.createElement('section', {
+        className: 'dshDesktopRemoteDialog dshDesktopRemoteVersionDialog',
+        role: 'alertdialog',
+        'aria-modal': true,
+        'aria-label': t('pluginVersionMismatchTitle'),
+        tabIndex: -1,
+      },
+        React.createElement('strong', { className: 'dshDesktopRemoteVersionTitle' }, t('pluginVersionMismatchTitle')),
+        React.createElement('p', null, t(versionMismatch.mismatch.suggestUpgrade === 'remote'
+          ? 'pluginVersionMismatchUpgradeRemote'
+          : versionMismatch.mismatch.suggestUpgrade === 'local'
+            ? 'pluginVersionMismatchUpgradeLocal'
+            : 'pluginVersionMismatchUpgradeBoth', {
+          local: versionMismatch.mismatch.local,
+          remote: versionMismatch.mismatch.remote,
+        })),
+        React.createElement('div', { className: 'dshDesktopRemoteVersionActions' },
+          React.createElement('button', {
+            type: 'button',
+            onClick: () => setVersionMismatch(undefined),
+          }, t('pluginVersionMismatchCancel')),
+          React.createElement('button', {
+            type: 'button',
+            className: 'dshDesktopRemoteVersionContinue',
+            autoFocus: true,
+            onClick: () => {
+              const pending = versionMismatch
+              setVersionMismatch(undefined)
+              void selectHost(pending.host, { skipVersionWarning: true })
+            },
+          }, t('pluginVersionMismatchContinue'))))),
+      feedbackOpen ? React.createElement('div', {
+        className: 'dshDesktopRemoteBackdrop',
+        role: 'presentation',
+        onMouseDown: (event: MouseEvent) => { if (event.target === event.currentTarget) closeFeedback() },
+      }, React.createElement('section', {
+        className: 'dshDesktopRemoteDialog dshDesktopRemoteFeedbackDialog',
+        role: 'dialog',
+        'aria-modal': true,
+        'aria-label': t('feedbackTitle'),
+        tabIndex: -1,
+      },
+        React.createElement('strong', { className: 'dshDesktopRemoteVersionTitle' }, t('feedbackTitle')),
+        React.createElement('p', { className: 'dshDesktopRemoteFeedbackHint' }, t('feedbackHint')),
+        React.createElement('textarea', {
+          value: feedbackText,
+          maxLength: 4000,
+          rows: 6,
+          placeholder: t('feedbackPlaceholder'),
+          'aria-label': t('feedbackPlaceholder'),
+          disabled: feedbackBusy,
+          onChange: (event: Event) => setFeedbackText((event.target as HTMLTextAreaElement).value),
+        }),
+        React.createElement('label', { className: 'dshDesktopRemoteFeedbackCheck' },
+          React.createElement('input', {
+            type: 'checkbox',
+            checked: feedbackIncludeDiagnostics,
+            disabled: feedbackBusy,
+            onChange: (event: Event) => setFeedbackIncludeDiagnostics((event.target as HTMLInputElement).checked),
+          }),
+          React.createElement('span', null, t('feedbackIncludeDiagnostics'))),
+        React.createElement('p', { className: 'dshDesktopRemoteFeedbackHint' }, t('feedbackDiagnosticsHint')),
+        feedbackError === undefined ? null : React.createElement('p', { className: 'dshDesktopRemoteError', role: 'alert' }, feedbackError),
+        React.createElement('div', { className: 'dshDesktopRemoteVersionActions' },
+          React.createElement('button', {
+            type: 'button',
+            disabled: feedbackBusy,
+            onClick: closeFeedback,
+          }, t('feedbackCancel')),
+          React.createElement('button', {
+            type: 'button',
+            className: 'dshDesktopRemoteVersionContinue',
+            disabled: feedbackBusy,
+            onClick: () => void submitFeedback(),
+          }, feedbackBusy ? t('feedbackSubmitting') : t('feedbackSubmit'))))) : null)
   }
 
   return RemoteWorkspaceAction

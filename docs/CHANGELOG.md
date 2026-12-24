@@ -2,6 +2,22 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.3-beta.1 — 2026-12-24
+
+> 测试版 / Beta prerelease：npm `beta` dist-tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级；测试版不会改动 `latest` 稳定版。
+
+### 中文
+
+- 新增客户端诊断日志：在插件设置页可手动上传日志并导出 JSON。客户端缓冲采集插件 `[dsh-desktop-remote]` 日志、DSH 原生 `[connection]` 告警与连接状态变化；填写开发者提供的 HTTPS 日志收集地址（可选 Bearer 令牌）并点击“上传日志”后，待传条目直接发往该收集服务，不会发送到远程 Host。当前版本不进行后台自动上传；失败保留游标，由用户再次点击重试，本机缓冲有界，浏览器只采集指定前缀的告警。
+- 在 Remote DSH 面板欢迎 Star 链接后新增“问题反馈”入口：可填写问题与意见，默认勾选随附最近诊断日志，提交时一起打包发往收集端的 `/feedback`，由 D1 `feedback` 表保存并通过受保护的管理接口查看。
+- 连接远端 Host 前检查两端的插件版本：当远端插件与本地插件版本不一致时弹出提示（显示两端版本号并建议升级较旧的一端），但不阻止用户选择「仍然连接」。
+
+### English
+
+- Add client diagnostics: plugin settings support manual log upload and JSON export. A bounded client buffer captures plugin `[dsh-desktop-remote]` logs, DSH native `[connection]` warnings and connection state transitions. After a developer-provided HTTPS collector URL (with optional bearer token) is configured, clicking **Upload logs** sends pending entries directly to that collector—never to the Remote Host. This version does not upload in the background; failures keep their cursor for the next manual click. Buffer capture is bounded and browser capture is limited to the named warning prefixes.
+- Add a **Feedback** entry after the GitHub Star link in the Remote DSH panel: users can enter a problem or suggestion, with recent diagnostics attached by default, and submit both together to the collector's `/feedback` endpoint, stored in the D1 `feedback` table and read through the protected admin endpoint.
+- Warn before connecting when the remote Host and local plugin versions differ. The dialog shows both versions and suggests upgrading the older side, but does not block the user from choosing “Connect anyway”.
+
 ## 0.3.2 — 2026-12-23
 
 > 正式版 / Stable release：npm `latest` dist-tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。

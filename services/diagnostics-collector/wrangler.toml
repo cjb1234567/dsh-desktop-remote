@@ -1,0 +1,20 @@
+name = "dsh-diag-collector"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dsh_diagnostics"
+database_id = "b71f42a8-1627-4391-9e1a-9c0b7968b9c8"
+migrations_dir = "migrations"
+
+[vars]
+# Rows older than this are removed by the daily scheduled handler.
+RETENTION_DAYS = "14"
+# Total D1 payload bytes cap; oldest rows are removed when exceeded (3.5 GB).
+MAX_STORAGE_BYTES = "3500000000"
+
+[triggers]
+# Daily retention and size-trim pass (UTC).
+crons = ["17 3 * * *"]

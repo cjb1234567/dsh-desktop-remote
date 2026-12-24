@@ -30,6 +30,7 @@ import {
 import type { StatusFeed } from './status-stream.js'
 import { createStatusFeed } from './status-stream.js'
 import { subscribeRemoteRecovery } from './client-recovery.js'
+import { BrowserDiagnostics, type BrowserConnectionStateSourceLike } from './client/diagnostics.js'
 
 declare global {
   interface Window {
@@ -92,7 +93,11 @@ window.__ModuleLoader__.load({
     ]
 
     function apply(ctx: {
-      connection: { rpc: { call(channel: string, endpoint: string, payload: unknown): Promise<ControlResult> }; reconnect?(): void }
+      connection: {
+        rpc: { call(channel: string, endpoint: string, payload: unknown): Promise<ControlResult> }
+        reconnect?(): void
+        state?: BrowserConnectionStateSourceLike
+      }
       effect(effect: () => (() => void), label: string): void
       inject(services: string[], callback: (ctx: {
         effect(effect: () => (() => void), label: string): void
@@ -156,6 +161,10 @@ window.__ModuleLoader__.load({
         }
         return unwrapControlResult(result, t('remoteRequestFailed')) as T
       }
+      const browserDiagnostics = new BrowserDiagnostics(async entries => {
+        await control<{ accepted: number }>('diagnostics.ingest', { entries })
+      })
+      ctx.effect(() => browserDiagnostics.start(ctx.connection.state), 'dsh-desktop-remote: client diagnostics')
       // One pushed status stream feeds every Host-status render in this page.
       // Hosts without the event stream keep answering the unary status control
       // call, which the feed itself polls at the interval this replaced.
@@ -163,6 +172,7 @@ window.__ModuleLoader__.load({
         url: STATUS_STREAM_PATH.slice(1),
         readStatus: () => control<RemoteStatus>('status'),
         onFallback: reason => {
+          browserDiagnostics.record('browser.plugin', 'warn', `status event stream unavailable; polling status instead: ${String(reason)}`)
           console.warn('dsh-desktop-remote: status event stream unavailable, polling status instead:', reason)
         },
       })
@@ -228,7 +238,10 @@ window.__ModuleLoader__.load({
             window.sessionStorage.removeItem(pendingWorkspaceSelectionKey)
             await control('workspace.selection.consume', pending).catch(() => undefined)
           }).catch(reason => {
-            if (!disposed) console.warn('remote workspace selection failed:', reason)
+            if (!disposed) {
+              browserDiagnostics.record('browser.plugin', 'warn', `remote workspace selection failed: ${reason instanceof Error ? reason.message : String(reason)}`)
+              console.warn('remote workspace selection failed:', reason)
+            }
           })
         }
 
@@ -378,6 +391,7 @@ window.__ModuleLoader__.load({
           control,
           statusFeed,
           subscribeOpen,
+          diagnostics: browserDiagnostics,
           openSettings: undefined,
         }),
       }, RemoteWorkspaceAction))
@@ -392,7 +406,7 @@ window.__ModuleLoader__.load({
         name: 'plugins.row.config',
         key: `${clientModuleId}#dsh-desktop-remote`,
         locale: localeNamespace,
-        inject: () => ({ control, statusFeed, onSignIn: openRemote }),
+        inject: () => ({ control, statusFeed, onSignIn: openRemote, diagnostics: browserDiagnostics }),
       }, RemotePluginOptions))
       // Bundle-scoped: installed-bundle details resolve configuration by
       // package name.
@@ -400,7 +414,7 @@ window.__ModuleLoader__.load({
         name: 'plugins.bundle.config',
         key: clientModuleId,
         locale: localeNamespace,
-        inject: () => ({ control, statusFeed, onSignIn: openRemote }),
+        inject: () => ({ control, statusFeed, onSignIn: openRemote, diagnostics: browserDiagnostics }),
       }, RemotePluginOptions))
     }
 

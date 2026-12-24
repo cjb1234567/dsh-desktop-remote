@@ -26,6 +26,7 @@ export function createRemotePluginOptions(React: ClientReact) {
     onSignIn: () => void
     t: Translate
     view?: 'summary' | 'page'
+    diagnostics?: { flush(): Promise<void>; unsent(): unknown[] }
   }): unknown {
     const { t } = props
     const [localDeviceName, setLocalDeviceName] = React.useState<string | undefined>(undefined)
@@ -40,6 +41,12 @@ export function createRemotePluginOptions(React: ClientReact) {
     const [settingsView, setSettingsView] = React.useState<PluginSettingsView | undefined>(undefined)
     const [busy, setBusy] = React.useState(false)
     const [notice, setNotice] = React.useState<LocalizedMessage | undefined>(undefined)
+    const [diagNotice, setDiagNotice] = React.useState<LocalizedMessage | undefined>(undefined)
+    const [diagError, setDiagError] = React.useState<string | undefined>(undefined)
+    const [diagBusy, setDiagBusy] = React.useState(false)
+    const [diagUploading, setDiagUploading] = React.useState(false)
+    const [diagUrl, setDiagUrl] = React.useState('')
+    const [diagToken, setDiagToken] = React.useState('')
     const [error, setError] = React.useState<string | undefined>(undefined)
     const alive = React.useRef(false)
     const pending = React.useRef(false)
@@ -51,6 +58,8 @@ export function createRemotePluginOptions(React: ClientReact) {
       setAcpAvailability(view.acpAvailability ?? {})
       setWritable(view.writable)
       setLocalDeviceName(view.deviceName)
+      setDiagUrl(view.config.diagnostics?.uploadUrl ?? '')
+      setDiagToken(view.config.diagnostics?.uploadToken ?? '')
       setLoaded(true)
     }
     React.useEffect(() => {
@@ -111,6 +120,79 @@ export function createRemotePluginOptions(React: ClientReact) {
       }
     }
 
+    const saveDiagnostics = async (patch: { uploadUrl?: string; uploadToken?: string }): Promise<void> => {
+      if (pending.current) return
+      pending.current = true
+      setBusy(true); setError(undefined); setDiagError(undefined); setDiagNotice(undefined)
+      try {
+        const view = await props.control<PluginSettingsView>('settings.diagnostics.set', patch)
+        if (!alive.current) return
+        applyView(view)
+        setDiagNotice({ key: 'diagnosticsSaved' })
+      } catch (reason) { if (alive.current) setDiagError(messageOf(reason)) }
+      finally { pending.current = false; if (alive.current) setBusy(false) }
+    }
+
+    const exportDiagnostics = async (): Promise<void> => {
+      if (diagBusy) return
+      setDiagBusy(true); setDiagError(undefined); setDiagNotice(undefined)
+      try {
+        await props.diagnostics?.flush()
+        const report = await props.control<Record<string, unknown>>('diagnostics.export', {
+          browser: props.diagnostics?.unsent() ?? [],
+        })
+        const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }))
+        const link = document.createElement('a')
+        link.href = url
+        link.download = `dsh-desktop-remote-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.json`
+        document.body.appendChild(link)
+        link.click()
+        link.remove()
+        window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
+        setDiagNotice({ key: 'diagnosticsExported' })
+      } catch (reason) {
+        setDiagError(messageOf(reason))
+      } finally {
+        setDiagBusy(false)
+      }
+    }
+
+    const uploadDiagnostics = async (): Promise<void> => {
+      if (diagBusy || diagUploading) return
+      setDiagUploading(true); setDiagError(undefined); setDiagNotice(undefined)
+      try {
+        const savedUrl = settingsView?.config.diagnostics?.uploadUrl ?? ''
+        const savedToken = settingsView?.config.diagnostics?.uploadToken ?? ''
+        if (diagUrl.trim() !== savedUrl || diagToken !== savedToken) {
+          const view = await props.control<PluginSettingsView>('settings.diagnostics.set', {
+            uploadUrl: diagUrl.trim(), uploadToken: diagToken,
+          })
+          if (!alive.current) return
+          applyView(view)
+        }
+        await props.diagnostics?.flush()
+        const result = await props.control<{ ok: boolean; entries: number; batches?: number; error?: string }>('diagnostics.uploadNow', {
+          browser: props.diagnostics?.unsent() ?? [],
+        })
+        if (!alive.current) return
+        if (!result.ok) {
+          const code = result.error ?? 'INTERNAL_ERROR'
+          setDiagError(code === 'NOT_CONFIGURED'
+            ? t('diagnosticsUploadNotConfigured')
+            : code === 'HTTP_401' || code === 'HTTP_403'
+              ? t('diagnosticsUploadUnauthorized')
+              : t('diagnosticsUploadFailed', { code }))
+          return
+        }
+        if (result.entries === 0) setDiagNotice({ key: 'diagnosticsUploadNothing' })
+        else setDiagNotice({ key: 'diagnosticsUploaded', params: { count: result.entries } })
+      } catch (reason) {
+        if (alive.current) setDiagError(messageOf(reason))
+      } finally {
+        if (alive.current) setDiagUploading(false)
+      }
+    }
+
     const acpSetting = React.createElement('details', { className: 'dshDesktopRemoteAuthorizationSetting dshDesktopRemoteAcpSetting' },
       React.createElement('summary', null,
         React.createElement('div', { className: 'dshDesktopRemoteAcpSummaryText' },
@@ -133,6 +215,33 @@ export function createRemotePluginOptions(React: ClientReact) {
         ))
 
     if (props.view === 'summary') return React.createElement('span', null, t('pluginDescription'))
+    const diagnostics = React.createElement('section', { className: 'dshDesktopRemoteConnectionCard dshDesktopRemoteDiagnostics' },
+      React.createElement('h3', null, t('diagnosticsTitle')),
+      React.createElement('p', null, t('diagnosticsHint')),
+      React.createElement('label', null,
+        React.createElement('span', null, t('diagnosticsCollectorUrl')),
+        React.createElement('input', {
+          type: 'url', value: diagUrl, inputMode: 'url', autoComplete: 'off', spellCheck: false,
+          placeholder: 'https://example.com/dsh-diagnostics', 'aria-label': t('diagnosticsCollectorUrl'),
+          disabled: busy || !loaded || !writable,
+          onChange: (event: Event) => setDiagUrl((event.target as HTMLInputElement).value),
+        })),
+      React.createElement('p', null, t('diagnosticsCollectorUrlHint')),
+      React.createElement('label', null,
+        React.createElement('span', null, t('diagnosticsUploadToken')),
+        React.createElement('input', {
+          type: 'password', value: diagToken, autoComplete: 'off', spellCheck: false,
+          'aria-label': t('diagnosticsUploadToken'), disabled: busy || !loaded || !writable,
+          onChange: (event: Event) => setDiagToken((event.target as HTMLInputElement).value),
+        })),
+      React.createElement('div', { className: 'dshDesktopRemoteActions' },
+        React.createElement('button', { type: 'button', disabled: busy || !loaded || !writable, onClick: () => void saveDiagnostics({ uploadUrl: diagUrl.trim(), uploadToken: diagToken }) }, t('save')),
+        React.createElement('button', { type: 'button', disabled: diagBusy || diagUploading || !loaded, onClick: () => void uploadDiagnostics() },
+          diagUploading ? t('diagnosticsUploading') : t('diagnosticsUpload')),
+        React.createElement('button', { type: 'button', disabled: diagBusy || diagUploading || !loaded, onClick: () => void exportDiagnostics() },
+          diagBusy ? t('diagnosticsExporting') : t('diagnosticsExport'))),
+      diagError === undefined ? null : React.createElement('p', { className: 'dshDesktopRemoteError', role: 'alert' }, diagError),
+      diagNotice === undefined ? null : React.createElement('p', { className: 'dshDesktopRemoteNotice', role: 'status' }, t(diagNotice.key, diagNotice.params)))
     const permissions = React.createElement('section', { className: 'dshDesktopRemoteConnectionCard dshDesktopRemoteLocalPermissions' },
       React.createElement('h3', null, t('lanLocalPermissions')),
       React.createElement('p', null, t('lanLocalPermissionsHint')),
@@ -146,7 +255,7 @@ export function createRemotePluginOptions(React: ClientReact) {
     return React.createElement('div', { className: 'dshDesktopRemotePluginCard dshDesktopRemotePluginModern isOpen' },
       React.createElement('div', { className: 'dshDesktopRemotePluginCardHeader' }, React.createElement('strong', null, t('pluginTitle'))),
       React.createElement('div', { className: 'dshDesktopRemotePluginCardBody dshDesktopRemoteLanSettings' },
-        React.createElement(LanSettingsPanel, { control: props.control, t, localDeviceName }), permissions, loaded ? acpSetting : null))
+        React.createElement(LanSettingsPanel, { control: props.control, t, localDeviceName }), permissions, loaded ? diagnostics : null, loaded ? acpSetting : null))
   }
   const LanSettingsPanel = createLanSettingsPanel(React)
   return RemotePluginOptions

@@ -11,7 +11,12 @@ const levels: readonly LogLevel[] = ['debug', 'info', 'warn', 'error']
 const secretKey = /authorization|cookie|token|secret|private|shared|ciphertext|payload|prompt|source|workspace|output|registrationCode|deviceCode/i
 
 export class SafeLogger {
-  constructor(private readonly sink: LogSink, private readonly threshold: LogLevel = 'info') {}
+  constructor(
+    private readonly sink: LogSink,
+    private readonly threshold: LogLevel = 'info',
+    /** Optional bounded in-memory capture (diagnostics only; never persisted here). */
+    private readonly onEntry?: (level: LogLevel, line: string) => void,
+  ) {}
 
   debug(message: string, fields?: Record<string, unknown>): void { this.write('debug', message, fields) }
   info(message: string, fields?: Record<string, unknown>): void { this.write('info', message, fields) }
@@ -21,7 +26,9 @@ export class SafeLogger {
   private write(level: LogLevel, message: string, fields?: Record<string, unknown>): void {
     if (levels.indexOf(level) < levels.indexOf(this.threshold)) return
     const safeFields = fields === undefined ? '' : ` ${JSON.stringify(redact(fields))}`
-    this.sink[level](`[dsh-desktop-remote] ${message}${safeFields}`)
+    const line = `[dsh-desktop-remote] ${message}${safeFields}`
+    this.sink[level](line)
+    this.onEntry?.(level, line)
   }
 }
 

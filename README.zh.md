@@ -10,6 +10,12 @@
 
 [安装插件](<#安装>) · [连接两台电脑](<#连接两台电脑>)
 
+## 视频演示
+
+观看三语演示：[中文版视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-ZH.mp4>) · [English 视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-EN.mp4>) · [日本語视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-JA.mp4>) · [字幕文件与全部资源](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+
+视频展示了完整流程：办公电脑保持开机，让 DSH 随时待命；用笔记本发出任务；合上笔记本后，任务继续在办公电脑上运行；稍后重新连回同一会话查看结果。需要审批或补充信息的步骤会等待确认。
+
 ## 开发初衷
 
 我想换台电脑接着干活，不想再配一遍开发环境，也不想丢掉原来的对话。DSH Desktop Remote 通过官方 Typert Remote 通道，把办公电脑上的工作区接到笔记本的原生 DSH 界面里。项目文件、模型配置和工具都留在办公电脑上，笔记本上照样能看文件、开终端、处理审批。

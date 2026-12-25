@@ -10,6 +10,12 @@ Before heading out, ask DSH to add pagination tests for the orders API, run the 
 
 [Install the plugin](<#install>) · [Connect two computers](<#connect-two-computers>)
 
+## See it in action
+
+Watch the three-language demo: [English video](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-EN.mp4>) · [中文视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-ZH.mp4>) · [日本語動画](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-JA.mp4>) · [subtitle files](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+
+The demo shows the intended workflow: keep DSH running on an office computer, send a task from a laptop, close the laptop, and reconnect later to find the result in the same session. The Host continues the work; steps that require approval or more input wait for you.
+
 ## Why this plugin exists
 
 I wanted to switch computers without rebuilding my development environment or losing the conversation. DSH Desktop Remote uses the official Typert Remote carrier to open the Host's workspace in the native DSH interface on my laptop. Project files, model settings and tools stay on the Host. I can still preview files, open a terminal and approve tool calls from my laptop.

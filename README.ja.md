@@ -10,6 +10,12 @@
 
 [インストール](<#インストール>) · [2 台の PC を接続する](<#2-台の-pc-を接続する>)
 
+## 動画デモ
+
+3 言語のデモを見る：[日本語動画](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-JA.mp4>) · [English video](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-EN.mp4>) · [中文视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-ZH.mp4>) · [字幕ファイルと全素材](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+
+動画では、オフィスの PC で DSH を起動したまま、ノート PC からタスクを送り、ノート PC を閉じても Host 側で作業が続き、あとで同じセッションに戻って結果を確認する流れを紹介しています。承認や追加入力が必要な手順は、その場で待機します。
+
 ## このプラグインが生まれた理由
 
 PC を替えるたびに開発環境を作り直したり、会話を最初からやり直したりせずに済むようにしたい。それが開発のきっかけです。DSH Desktop Remote は、公式の Typert Remote を使って、ノート PC のネイティブ DSH 画面に Host のワークスペースを開きます。プロジェクトのファイルやモデル設定、ツールは Host に置いたまま、手元でファイルのプレビュー、ターミナルの操作、ツール実行の承認ができます。

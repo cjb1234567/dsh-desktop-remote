@@ -11,6 +11,15 @@
 - 在远程对话中拖入普通文件时，先上传到远程会话工作目录，再插入实际文件引用；同名文件自动改名，不覆盖原文件。使用 Better Sidebar 时，远程文件页和预览改用原生远程浏览，退出远程后恢复本地设置。
 - Files dropped into a remote conversation are uploaded to the remote session directory before their references are inserted. Name collisions never overwrite existing files. With Better Sidebar, remote sessions use the native remote file tree and previews; local behavior is restored on exit.
 
+## 0.3.6-beta.1 — 2026-12-25
+
+> 测试版 / Beta prerelease：npm `beta` tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。
+>
+> Beta prerelease on npm's `beta` tag. Requires DSH `0.3.0-rc.4` or a later 0.3 release. It does not interoperate with `0.2.x` plugins; upgrade both ends together.
+
+- 修复远程会话中纯图片、混合图片/文件拖放被路由到本机附件上传、导致上传失败的问题；远程拖入的所有普通文件统一按顺序上传到所选远程工作区，再插入实际文件引用。本地模式仍保留原生图片附件行为。
+- Fixed remote pure-image and mixed image/file drops being sent to the local attachment uploader. All dropped files in a Remote session now upload in order to the selected remote workspace before references are inserted; native local image attachments are unchanged.
+
 ## 0.3.4 — 2026-12-25
 
 - 本分支原创部分改用 [MIT + No Capture（MITNC-1.1）](../LICENSE)。未被排除的用户仍可按条款商用和转售。上游 MIT 许可、第三方许可和旧版授权不变。

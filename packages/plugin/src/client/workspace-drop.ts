@@ -65,6 +65,19 @@ export async function uploadDroppedFile(file: File, sessionId: string, selection
   }
 }
 
+/** Keep every OS-dropped file in one remote-only path, including image blends. */
+export async function uploadDroppedFiles(files: readonly File[], sessionId: string, selection: string, control: Control,
+  check: () => void, progress: (file: File, index: number, total: number, received: number) => void,
+  saving: (file: File) => void): Promise<string[]> {
+  const references: string[] = []
+  for (let index = 0; index < files.length; index += 1) {
+    const file = files[index]!
+    references.push(await uploadDroppedFile(file, sessionId, selection, control, check,
+      received => progress(file, index + 1, files.length, received), () => saving(file)))
+  }
+  return references
+}
+
 type Notice = { text: string; percent?: number; saving?: boolean; pending?: string; selection?: string }
 
 function insert(actions: DropProps['inputActions'], refs: string, span: Span): boolean {
@@ -116,11 +129,11 @@ export function createWorkspaceDrop(React: ClientReact) {
         if (target !== container || container.closest('[inert], [hidden]')) return
         const files = Array.from(transfer.files)
         const directory = Array.from(transfer.items).some(item => item.kind === 'file' && item.webkitGetAsEntry?.()?.isDirectory)
-        if (!directory && files.every(file => /^image\/(png|jpeg|webp|gif)$/i.test(file.type))) return
         event.preventDefault()
         event.stopImmediatePropagation()
-        // The native document drop handler would resolve Desktop paths. Its
-        // normal dragend cleanup must still dismiss the external-drop overlay.
+        // All user-owned files, including pure and mixed image drops, go to the
+        // selected Remote session workspace. Native attachment upload targets
+        // the local Host unless the selected Host explicitly owns the carrier.
         doc.defaultView?.dispatchEvent(new Event('dragend'))
         if (running.current || pendingSelection.current) { setBusyDrop(true); return }
         setBusyDrop(false)
@@ -142,21 +155,13 @@ export function createWorkspaceDrop(React: ClientReact) {
             || container.getAttribute('data-conversation-session') !== sessionId) throw new Error('SELECTION_CHANGED')
         }
         void (async () => {
-          const refs: string[] = []
+          let refs: string[] = []
           let failure = ''
           try {
-            for (const file of files) {
-              const text = t('dropProgress', { name: file.name, current: refs.length + 1, total: files.length })
-              let percent = -1
-              const progress = (n: number) => {
-                const next = Math.floor(n * 100 / Math.max(1, file.size))
-                if (next !== percent) setNotice({ text, percent: next })
-                percent = next
-              }
-              progress(0)
-              refs.push(await uploadDroppedFile(file, sessionId, selection, control, check, progress,
-                () => setNotice({ text: t('dropSaving', { name: file.name }), saving: true })))
-            }
+            refs = await uploadDroppedFiles(files, sessionId, selection, control, check, (file, current, total, received) =>
+              setNotice({ text: t('dropProgress', { name: file.name, current, total }),
+                percent: Math.floor(received * 100 / Math.max(1, file.size)) }),
+            file => setNotice({ text: t('dropSaving', { name: file.name }), saving: true }))
           } catch (error) {
             failure = error instanceof Error && error.message === 'COMMIT_UNCERTAIN' ? t('dropUncertain')
               : operation.signal.aborted ? t('dropCancelled') : t('dropFailed', { name: files[refs.length]!.name })

@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { uploadRemoteFile } from '../src/remote-file-upload.js'
-import { uploadDroppedFile } from '../src/client/workspace-drop.js'
+import { uploadDroppedFile, uploadDroppedFiles } from '../src/client/workspace-drop.js'
 import { WorkspaceUploadHost } from '../src/workspace-upload.js'
 import { RemoteSessionTools } from '../src/remote-session-tools.js'
 import { RemoteTypertGateway } from '../src/remote-typert-gateway.js'
@@ -29,6 +29,42 @@ it('does not insert an untrusted drop receipt or retry an uncertain commit', asy
     expect(calls.at(-1)).toBe('workspace.upload.abort')
   } })))
 })
+
+it('uploads pure and mixed image drops through the remote workspace transfer', async () => {
+  const uploaded: string[] = []
+  const inFlight = new Map<string, { name: string; bytes: number }>()
+  const control = async <T,>(method: string, payload: unknown) => {
+    const { params } = payload as { params: Record<string, unknown> }
+    if (method === 'workspace.upload.open') {
+      inFlight.set(String(params.uploadId), { name: String(params.name), bytes: Number(params.totalBytes) })
+      uploaded.push(String(params.name))
+      return { uploadId: params.uploadId, chunkBytes: 3 } as T
+    }
+    if (method === 'workspace.upload.chunk') {
+      const chunk = Buffer.from(String(params.data), 'base64')
+      return { uploadId: params.uploadId, receivedBytes: Number(params.offset) + chunk.byteLength } as T
+    }
+    if (method === 'workspace.upload.commit') {
+      const entry = inFlight.get(String(params.uploadId))!
+      return { name: entry.name, path: `./${entry.name}`, bytes: entry.bytes } as T
+    }
+    return { aborted: true } as T
+  }
+  const pureImage = new File([new Uint8Array([137, 80, 78, 71])], 'photo.png', { type: 'image/png' })
+  const references = await uploadDroppedFiles([
+    new File([new Uint8Array([0xff, 0xd8, 0xff])], 'second-photo.jpg', { type: 'image/jpeg' }),
+    pureImage,
+    new File(['pdf'], 'notes.pdf', { type: 'application/pdf' }),
+  ],
+    'remote-session', 'selected-host', control, () => {}, () => {}, () => {})
+  expect(references).toEqual(['@./second-photo.jpg', '@./photo.png', '@./notes.pdf'])
+  expect(uploaded).toEqual(['second-photo.jpg', 'photo.png', 'notes.pdf'])
+  uploaded.length = 0
+  await expect(uploadDroppedFiles([pureImage], 'remote-session', 'selected-host', control,
+    () => {}, () => {}, () => {})).resolves.toEqual(['@./photo.png'])
+  expect(uploaded).toEqual(['photo.png'])
+})
+
 describe('Remote upload tool transfer and receipts', () => {
   it('checks the actual client path before reading large files and stops after a path downgrade', async () => {
     await runScenarios(['LAN', 'P2P', 'TURN', 'Relay', undefined].map(initial => ({ name: initial ?? 'unknown', run: async () => {

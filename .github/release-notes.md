@@ -1,12 +1,12 @@
-## 0.3.5 · Remote file upload
+## 0.3.6-beta.1 · Remote image and mixed-file upload
 
-在远程 DSH 会话中拖入文件时，文件会分块上传到远程工作区，确认保存后才插入 `@` 文件引用。同名文件不会覆盖；Better Sidebar 不再把远程文件列表回退成本机工作区。旧会话目录解析优先使用 Host 提供的实际 `workingDirectory`。
+修复远程会话拖入纯图片、纯文件及图片/文件混合批次时的上传失败。每个文件按顺序分块上传到所选远程工作区；确认保存后才插入 `@` 引用，同名文件不会覆盖。Better Sidebar 远程文件页使用远端目录，不再回退到本机工作区；旧会话上传目录优先采用 Host 提供的实际 `workingDirectory`。
 
-Drop files into a remote DSH session to upload them to its workspace. References are inserted after save confirmation; name collisions never overwrite. Remote file navigation no longer falls back to the local workspace when Better Sidebar is installed, and legacy Host workspace uploads prefer the Host's actual working-directory projection.
+Fixed failed uploads when dropping pure images, files or mixed image/file batches into a remote DSH session. Files upload sequentially in chunks to the selected remote workspace. References are inserted only after save confirmation; name collisions never overwrite. Better Sidebar remote navigation no longer falls back to the local workspace, and legacy Host uploads prefer the Host's actual working-directory projection.
 
 ## Install / 安装
 
-`dsh-desktop-remote@0.3.5` · DSH `^0.3.0-rc.4` · both computers must use the same plugin version.
+`dsh-desktop-remote@0.3.6-beta.1` · DSH `^0.3.0-rc.4` · both computers must use the same plugin version.
 
 ## 0.3.4 · MIT + No Capture
 

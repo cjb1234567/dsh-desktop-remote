@@ -32,7 +32,7 @@ Earlier plugin names are not aliases: remove any earlier installation through it
 
 ## Release channels
 
-`0.3.5-beta.1` is a **beta prerelease** on npm's `beta` tag. The current stable **`latest`** release remains `0.3.4`. Keep the same plugin version on both computers. `0.2.x` plugins are not interoperable with `0.3.x` releases.
+`0.3.5` is the current stable **`latest`** release. The `beta` tag carries prerelease builds for testing. Keep the same plugin version on both computers. `0.2.x` plugins are not interoperable with `0.3.x` releases.
 
 ## Features
 

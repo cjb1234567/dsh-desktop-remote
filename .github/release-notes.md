@@ -1,4 +1,4 @@
-## 0.3.5-beta.1 · Remote file upload
+## 0.3.5 · Remote file upload
 
 在远程 DSH 会话中拖入文件时，文件会分块上传到远程工作区，确认保存后才插入 `@` 文件引用。同名文件不会覆盖；Better Sidebar 不再把远程文件列表回退成本机工作区。旧会话目录解析优先使用 Host 提供的实际 `workingDirectory`。
 
@@ -6,7 +6,7 @@ Drop files into a remote DSH session to upload them to its workspace. References
 
 ## Install / 安装
 
-`dsh-desktop-remote@0.3.5-beta.1` · DSH `^0.3.0-rc.4` · both computers must use the same plugin version.
+`dsh-desktop-remote@0.3.5` · DSH `^0.3.0-rc.4` · both computers must use the same plugin version.
 
 ## 0.3.4 · MIT + No Capture
 

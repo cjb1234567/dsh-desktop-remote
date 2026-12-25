@@ -2,11 +2,11 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
-## 0.3.5-beta.1 — 2026-12-25
+## 0.3.5 — 2026-12-25
 
-> 测试版 / Beta prerelease：npm `beta` tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。
+> 正式版 / Stable release：npm `latest` tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。
 >
-> Beta prerelease on npm's `beta` tag. Requires DSH `0.3.0-rc.4` or a later 0.3 release. It does not interoperate with `0.2.x` plugins; upgrade both ends together.
+> Stable release on npm's `latest` tag. Requires DSH `0.3.0-rc.4` or a later 0.3 release. It does not interoperate with `0.2.x` plugins; upgrade both ends together.
 
 - 在远程对话中拖入普通文件时，先上传到远程会话工作目录，再插入实际文件引用；同名文件自动改名，不覆盖原文件。使用 Better Sidebar 时，远程文件页和预览改用原生远程浏览，退出远程后恢复本地设置。
 - Files dropped into a remote conversation are uploaded to the remote session directory before their references are inserted. Name collisions never overwrite existing files. With Better Sidebar, remote sessions use the native remote file tree and previews; local behavior is restored on exit.

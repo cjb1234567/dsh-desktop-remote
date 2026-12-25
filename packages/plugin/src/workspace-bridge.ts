@@ -163,14 +163,21 @@ export class WorkspaceBridge {
     const target = await this.safePath(root, typeof args.path === 'string' ? args.path : '.', true)
     const queue = new AsyncQueue<unknown>()
     signal.throwIfAborted()
-    const watcher = watch(target, { recursive: false })
-    const abort = () => { watcher.return?.(); queue.end() }
+    const watcher = watch(target, { recursive: false, signal })
+    const abort = () => { queue.end() }
     signal.addEventListener('abort', abort, { once: true })
     void (async () => {
-      try { for await (const event of watcher) queue.push({ kind: 'change', type: event.eventType, path: event.filename ?? '' }) }
+      try {
+        for await (const event of watcher) {
+          queue.push({ kind: 'change', type: event.eventType, path: event.filename ?? '' })
+        }
+      }
       catch { /* stream close is reported by the gateway */ }
       finally { signal.removeEventListener('abort', abort); queue.end() }
     })()
+    // DSH 0.3 starts the initial directory listing on the first ready frame.
+    // Start consuming the watcher first, so a quiet directory also populates.
+    queue.push({ kind: 'ready' })
     return queue
   }
 

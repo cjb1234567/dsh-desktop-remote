@@ -21,8 +21,14 @@ export function workspaceUploadRootResolver(
     // The official authenticated Peer filters this list by session visibility.
     const result = await gateway.dispatch('session/list', { args: { _request: {} } }, signal)
     signal.throwIfAborted()
-    const value = result.ok ? result.value as { items?: { sessionId?: string; cwd?: string }[] } | undefined : undefined
-    return value?.items?.find(item => item.sessionId === sessionId)?.cwd
+    const value = result.ok ? result.value as { items?: Array<{
+      sessionId?: string; cwd?: string; projections?: { values?: { workingDirectory?: unknown } }
+    }> } | undefined : undefined
+    const row = value?.items?.find(item => item.sessionId === sessionId)
+    // Match the native file navigator after a Host-side directory/worktree change.
+    // Never resolve a missing directory against this process's own cwd.
+    const cwd = row?.projections?.values?.workingDirectory ?? row?.cwd
+    return typeof cwd === 'string' ? cwd : undefined
   }
 }
 function unavailable() { return new RpcError('UPLOAD_WORKSPACE_UNAVAILABLE', 'The session workspace is unavailable.') }

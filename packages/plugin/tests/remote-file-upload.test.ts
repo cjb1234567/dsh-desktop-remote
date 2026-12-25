@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { uploadRemoteFile } from '../src/remote-file-upload.js'
+import { uploadDroppedFile } from '../src/client/workspace-drop.js'
 import { WorkspaceUploadHost } from '../src/workspace-upload.js'
 import { RemoteSessionTools } from '../src/remote-session-tools.js'
 import { RemoteTypertGateway } from '../src/remote-typert-gateway.js'
@@ -11,6 +12,23 @@ import type { RemoteClientCore } from '@dsh-remote/client-core'
 import { runScenarios } from '../../../scripts/test-scenarios.mjs'
 
 afterEach(() => vi.restoreAllMocks())
+it('does not insert an untrusted drop receipt or retry an uncertain commit', async () => {
+  await runScenarios(['ack', 'path', 'lost'].map(kind => ({ name: kind, run: async () => {
+    const calls: string[] = []
+    const control = async <T,>(method: string, payload: unknown) => {
+      calls.push(method)
+      const { params: { uploadId } } = payload as { params: { uploadId: string } }
+      if (method === 'workspace.upload.open') return { uploadId, chunkBytes: 1024 } as T
+      if (method === 'workspace.upload.chunk') return { uploadId, receivedBytes: kind === 'ack' ? 0 : 1 } as T
+      if (method === 'workspace.upload.commit' && kind === 'lost') throw new Error('connection lost')
+      return { name: '../other', path: './../other', bytes: 1 } as T
+    }
+    await expect(uploadDroppedFile(new File(['x'], 'a.txt'), 'session', 'selection', control, () => {}, () => {}))
+      .rejects.toThrow(kind === 'ack' ? 'INVALID_ACK' : 'COMMIT_UNCERTAIN')
+    expect(calls.filter(method => method === 'workspace.upload.commit')).toHaveLength(kind === 'ack' ? 0 : 1)
+    expect(calls.at(-1)).toBe('workspace.upload.abort')
+  } })))
+})
 describe('Remote upload tool transfer and receipts', () => {
   it('checks the actual client path before reading large files and stops after a path downgrade', async () => {
     await runScenarios(['LAN', 'P2P', 'TURN', 'Relay', undefined].map(initial => ({ name: initial ?? 'unknown', run: async () => {

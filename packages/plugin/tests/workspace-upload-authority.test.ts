@@ -5,11 +5,13 @@ import type { LocalTypertGateway } from '../src/typert-gateway-contract.js'
 it('uses the official authenticated Harness list and fails closed on unknown sessions, missing cwd and upstream denial', async () => {
   const dispatch = vi.fn(async () => ({ ok: true, value: { items: [
     { sessionId: 'visible', cwd: '/trusted/workspace' }, { sessionId: 'no-cwd' },
+    { sessionId: 'moved', cwd: '/original', projections: { values: { workingDirectory: '/trusted/worktree' } } },
   ] } }))
   const gateway = { supportsCarrier: true, dispatch } as unknown as LocalTypertGateway
   const resolve = workspaceUploadRootResolver(gateway, () => true, vi.fn(), vi.fn())
   const signal = new AbortController().signal
   expect(await resolve('visible', signal)).toBe('/trusted/workspace')
+  expect(await resolve('moved', signal)).toBe('/trusted/worktree')
   expect(dispatch).toHaveBeenCalledWith('session/list', { args: { _request: {} } }, signal)
   expect(await resolve('hidden', signal)).toBeUndefined()
   expect(await resolve('no-cwd', signal)).toBeUndefined()

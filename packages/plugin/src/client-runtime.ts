@@ -82,6 +82,9 @@ export class ClientModeRuntime {
   private preview?: LoopbackPreview
   private identity?: HostIdentity
   private connected?: ConnectedRemote
+  // A catalog preview can replace `connected` without selecting its Gateway.
+  // Bind drops to the exact selected carrier, even on same-host reselection.
+  private uploadTarget?: { client: ConnectedRemote['client']; selection: string }
   private pendingWorkspaceSelection?: RemoteWorkspaceSelection
   private codexVirtual?: CodexVirtualHarness
   private codexVirtualSelection?: { targetDeviceId: string; workspaceId: string }
@@ -142,6 +145,7 @@ export class ClientModeRuntime {
       startClientOAuthQrLogin: (...args) => owner.startClientOAuthQrLogin(...args),
       pollClientOAuthQrLogin: (...args) => owner.pollClientOAuthQrLogin(...args),
       activeRemote: (...args) => owner.activeRemote(...args),
+      uploadSelection: () => owner.uploadSelection(),
       get preview() { return owner.preview },
       set preview(value) { owner.preview = value },
       listRemoteDirectory: (...args) => owner.listRemoteDirectory(...args),
@@ -237,6 +241,7 @@ export class ClientModeRuntime {
       recoveryGeneration: this.recoveryGeneration,
       transport: this.connected?.client.getStats().mode ?? 'Disconnected',
       connectedTargetDeviceId: this.connected?.target.deviceId,
+      uploadSelection: this.uploadSelection(),
       preferredTransports: this.config.lan !== undefined ? ['lan'] : this.config.forceRelay ? ['relay'] : ['lan', 'p2p', 'turn', 'relay'],
       connectedHostDeviceId: this.connected?.hostDeviceId ?? this.connected?.target.deviceId,
       ...(this.connectionProgress === undefined ? {} : {
@@ -810,6 +815,7 @@ export class ClientModeRuntime {
 
   private async leaveRemote(): Promise<void> {
     this.beginSelection()
+    this.uploadTarget = undefined
     this.sessionTools.invalidate()
     this.remoteLifetime.abort(new ClientModeError('CANCELLED', 'The Remote connection was closed.'))
     this.remoteLifetime = new AbortController()
@@ -861,10 +867,17 @@ export class ClientModeRuntime {
     return this.connected
   }
 
+  private uploadSelection(): string | undefined {
+    if (this.closed || !this.connected || this.connected.client !== this.uploadTarget?.client
+      || this.gatewaySwitch.status().mode !== 'remote') return undefined
+    return this.uploadTarget.selection
+  }
+
   private selectRemoteTarget(remote: ConnectedRemote): void {
     this.assertRemoteCompatible(remote)
     const target = { deviceId: remote.target.deviceId, name: remote.target.name }
     this.gatewaySwitch.selectRemote(this.remoteTypertGateway(remote), undefined, target)
+    this.uploadTarget = { client: remote.client, selection: uuidV7() }
     this.recoverable = remote
   }
 
@@ -881,6 +894,7 @@ export class ClientModeRuntime {
     this.recoverable = undefined
     const target = { deviceId: remote.target.deviceId, name: remote.target.name }
     this.gatewaySwitch.selectRemote(virtual, undefined, target)
+    this.uploadTarget = { client: remote.client, selection: uuidV7() }
   }
 
   private async closeCodexVirtual(invalidatePending = true): Promise<void> {
@@ -914,6 +928,7 @@ export class ClientModeRuntime {
     this.recoverable = undefined
     const target = { deviceId: remote.target.deviceId, name: remote.target.name }
     this.gatewaySwitch.selectRemote(virtual, undefined, target)
+    this.uploadTarget = { client: remote.client, selection: uuidV7() }
   }
 
   private assertRemoteCompatible(remote: ConnectedRemote): void {
@@ -995,6 +1010,7 @@ export class ClientModeRuntime {
 
   private handleRemoteClose(remote: ConnectedRemote, error?: Error): void {
     if (this.connected !== remote) return
+    this.uploadTarget = undefined
     const recover = this.recoverable === remote
     this.recoverable = undefined
     this.connected = undefined

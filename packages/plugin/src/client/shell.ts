@@ -7,6 +7,8 @@ export function installStyle(clientModuleId: string): () => void {
   style.dataset.plugin = clientModuleId
   style.dataset.pluginCss = 'dsh-desktop-remote'
   style.textContent = [
+    '.dshRemoteDrop{position:absolute;bottom:calc(100% + 8px);left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--dsw-alias-bg-layer-3);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;color:var(--dsw-alias-label-primary);font-size:13px;pointer-events:auto}',
+    '.dshRemoteDrop span{flex:1;min-width:0;overflow-wrap:anywhere}.dshRemoteDrop progress{width:22%;accent-color:var(--dsw-alias-brand-primary)}.dshRemoteDrop button{color:var(--dsw-alias-brand-primary);background:none;border:0;cursor:pointer;font:inherit;white-space:nowrap}',
     // Browser navigation still targets the Desktop machine until Harness exposes
     // a Remote URL resolver. Hide the native guide entry in Remote mode only.
     'html.dshDesktopRemoteBrowserUnavailable [data-sidebar-right-guide-entry="browser"]{display:none!important}',

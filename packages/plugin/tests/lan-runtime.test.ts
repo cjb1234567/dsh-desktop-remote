@@ -1,10 +1,13 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { generateKeyPair } from '@dsh-remote/crypto'
 import { createEvent } from '@dsh-remote/protocol'
 import { ClientModeRuntime } from '../src/client-runtime.js'
+import { uploadDroppedFile } from '../src/client/workspace-drop.js'
+import { unwrapControlResult } from '../src/client/control-result.js'
+import { WorkspaceUploadHost } from '../src/workspace-upload.js'
 import { resolveConfig } from '../src/config.js'
 import { ConnectionController } from '../src/connection-controller.js'
 import { HarnessRemoteBridge } from '../src/harness-remote-bridge.js'
@@ -27,7 +30,7 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-async function setup() {
+async function setup(uploadRoot?: string) {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-desktop-remote-runtime-'))
   cleanups.push(() => rm(directory, { recursive: true, force: true }))
   const hostStore = new IdentityStore({ directory: join(directory, 'host') })
@@ -48,7 +51,9 @@ async function setup() {
       failure: () => ({ code: 'INTERNAL_ERROR', message: 'Business dispatch failed', details: {} }),
       supportsCarrier: true,
     }, (event, data) => send(createEvent(event, data)))
-    return new RpcRouter(128, logger, undefined, bridge, () => business.capabilities())
+    return new RpcRouter(128, logger, undefined, bridge, () => business.capabilities(),
+      undefined, undefined, undefined, undefined, undefined, uploadRoot === undefined ? undefined
+        : new WorkspaceUploadHost(async id => id === 'remote-session' ? uploadRoot : undefined))
   }, logger)
   cleanups.push(() => controller.close())
   const lan = { ...resolveConfig({ lan: { accessToken: 'runtime-test-token' } }, {}).lan,
@@ -84,6 +89,42 @@ async function setup() {
 const query = { namespace: 'session', method: 'list', args: {} }
 
 describe('LAN runtime authenticated selection and recovery', () => {
+  it('uploads dropped bytes to the selected session only and lists the committed, non-overwriting reference via the remote Gateway', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-drop-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const s = await setup(root)
+    s.business.capabilities.mockReturnValue(['harness.remote.v1', 'workspace.upload.v1'])
+    const status = await s.runtime.setMode('remote', s.configuredId)
+    const selection = status.uploadSelection as string
+    const signal = AbortSignal.timeout(8000)
+    const control = async <T,>(endpoint: string, payload: unknown) =>
+      unwrapControlResult(await s.runtime.handleControl(endpoint, payload, signal), 'failed') as T
+    const bytes = Uint8Array.from({ length: 65539 }, (_, i) => i % 256)
+    const file = new File([bytes], 'report.zip')
+    await writeFile(join(root, file.name), 'original')
+    const upload = (id: string, check = () => {}) => uploadDroppedFile(file, id, selection, control, check, () => {})
+    await expect(upload('remote-session')).resolves.toBe('@"./report (1).zip"')
+    expect(await readFile(join(root, file.name), 'utf8')).toBe('original')
+    expect(await readFile(join(root, 'report (1).zip'))).toEqual(Buffer.from(bytes))
+    await expect(upload('unknown')).rejects.toThrow()
+    const controller = new AbortController()
+    await expect(uploadDroppedFile(file, 'remote-session', selection, control,
+      () => controller.signal.throwIfAborted(), () => controller.abort())).rejects.toThrow()
+    s.business.dispatch.mockImplementationOnce(async (endpoint, payload) => {
+      expect(endpoint).toBe('workspaceFiles/list')
+      expect(payload).toEqual({ args: { workspaceFileScopeId: 'remote-session', path: root } })
+      return { ok: true, value: await readdir(root) }
+    })
+    await expect(s.gateway.invoke({ namespace: 'workspaceFiles', method: 'list', args: {
+      workspaceFileScopeId: 'remote-session', path: root,
+    } })).resolves.toEqual(['report (1).zip', 'report.zip'])
+    expect(s.localInvoke).not.toHaveBeenCalled()
+    await s.runtime.setMode('local')
+    await expect(upload('remote-session')).rejects.toMatchObject({ code: 'REMOTE_NOT_CONNECTED' })
+    await s.runtime.setMode('remote', s.configuredId)
+    await expect(upload('remote-session')).rejects.toMatchObject({ code: 'REMOTE_NOT_CONNECTED' })
+  })
+
   it('pins the real Host only after encrypted capability discovery succeeds and routes the configured selection remotely', async () => {
     const s = await setup()
     const discoveryPins: unknown[] = []

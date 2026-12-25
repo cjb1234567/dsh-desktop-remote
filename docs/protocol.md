@@ -339,7 +339,9 @@ UI 入口用于 Desktop 或连接本机 Harness 的浏览器；不承诺移动�
 
 ## 8. Workspace upload
 
-`workspace.upload.v1` 是独立的当前会话根目录写入例外，不扩展只读文件、图片 transfer 或任意路径 RPC。[authority resolver](<../packages/plugin/src/workspace-upload-authority.ts>)只接受原生 Session V3：经当前官方 Peer 的 `session/list` 精确匹配可见 sessionId 的绝对 cwd；旧 carrier、未知/不可见会话或退役外部命名空间均拒绝，不回退 Client 自报目录。
+`workspace.upload.v1` 是独立的当前会话根目录写入例外，不扩展只读文件、图片 transfer 或任意路径 RPC。[authority resolver](<../packages/plugin/src/workspace-upload-authority.ts>) 对原生 Session V3 经当前官方 Peer 的 `session/list` 精确匹配可见 sessionId，优先使用 Host 投影 `workingDirectory`，缺失时使用会话头的绝对 cwd；CodeX / ACP 只使用各自的 Host 会话权限解析器。未知或不可见会话不回退到 Client 自报目录或进程默认目录。
+
+Desktop 在远程对话中拖入普通文件时，按下列四个方法经本机控制通道转交文件名和分块数据，不接受本机路径。每次选择或重连会更新本机选择标识，失效选择不能向新连接续传；标识不进入远端 RPC。只在确认提交后才将 Host 返回的相对路径插入原会话草稿。
 
 ### 8.1 四个严格 RPC
 

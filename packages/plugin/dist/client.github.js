@@ -3,6 +3,18 @@
   // src/client-locale.ts
   var localeNamespace = "dsh-desktop-remote", en = {
     lanTitle: "Remote DSH connections",
+    dropProgress: "Uploading to remote workspace ({current}/{total}): {name}",
+    dropSaving: "Confirming remote save: {name}",
+    dropBusy: "New files not uploaded. Finish the previous batch first.",
+    dropChanged: "Connection changed. Check the original remote workspace for uploaded files.",
+    dropUnavailable: "Cannot upload now. Check the remote connection, Host version and active session.",
+    dropDirectory: "Drop files only. Zip folders before uploading.",
+    dropLimit: "Each file must be at most {mb} MiB on this connection.",
+    dropFailed: "Upload failed: {name}. Check the file name and remote workspace permissions.",
+    dropCancelled: "Upload stopped. Completed files remain in the remote workspace.",
+    dropUncertain: "Upload outcome unknown. Check the remote file list before trying again.",
+    dropInsertLater: "Files uploaded. Your draft changed.",
+    dropInsert: "Insert references",
     working: "Applying settings or connecting\u2026",
     lanOutgoing: "Outgoing connection",
     lanIncoming: "Incoming connections",
@@ -385,6 +397,18 @@
     diagnosticsExportFailed: "Could not export diagnostics."
   }, zh = {
     lanTitle: "Remote DSH \u8FDE\u63A5",
+    dropProgress: "\u6B63\u5728\u4E0A\u4F20\u5230\u8FDC\u7A0B\u5DE5\u4F5C\u533A\uFF08{current}/{total}\uFF09\uFF1A{name}",
+    dropSaving: "\u6B63\u5728\u786E\u8BA4\u8FDC\u7A0B\u4FDD\u5B58\uFF1A{name}",
+    dropBusy: "\u65B0\u62D6\u5165\u7684\u6587\u4EF6\u672A\u4E0A\u4F20\uFF0C\u8BF7\u5148\u5B8C\u6210\u4E0A\u4E00\u6279\u64CD\u4F5C\u3002",
+    dropChanged: "\u8FDE\u63A5\u5DF2\u53D8\u5316\uFF0C\u8BF7\u5230\u539F\u8FDC\u7A0B\u5DE5\u4F5C\u533A\u786E\u8BA4\u4E0A\u4F20\u7ED3\u679C\u3002",
+    dropUnavailable: "\u6682\u65F6\u65E0\u6CD5\u4E0A\u4F20\uFF0C\u8BF7\u68C0\u67E5\u8FDC\u7A0B\u8FDE\u63A5\u3001\u4E3B\u673A\u63D2\u4EF6\u7248\u672C\u548C\u5F53\u524D\u4F1A\u8BDD\u3002",
+    dropDirectory: "\u4EC5\u652F\u6301\u62D6\u5165\u6587\u4EF6\uFF0C\u8BF7\u5C06\u6587\u4EF6\u5939\u538B\u7F29\u540E\u518D\u4E0A\u4F20\u3002",
+    dropLimit: "\u5F53\u524D\u8FDE\u63A5\u4E0B\uFF0C\u6BCF\u4E2A\u6587\u4EF6\u4E0D\u80FD\u8D85\u8FC7 {mb} MiB\u3002",
+    dropFailed: "\u4E0A\u4F20\u5931\u8D25\uFF1A{name}\u3002\u8BF7\u68C0\u67E5\u6587\u4EF6\u540D\u548C\u8FDC\u7A0B\u5DE5\u4F5C\u533A\u5199\u5165\u6743\u9650\u3002",
+    dropCancelled: "\u5DF2\u505C\u6B62\u4E0A\u4F20\uFF0C\u5DF2\u5B8C\u6210\u7684\u6587\u4EF6\u4F1A\u4FDD\u7559\u5728\u8FDC\u7A0B\u5DE5\u4F5C\u533A\u3002",
+    dropUncertain: "\u65E0\u6CD5\u786E\u8BA4\u662F\u5426\u4E0A\u4F20\u6210\u529F\uFF0C\u8BF7\u5148\u68C0\u67E5\u8FDC\u7A0B\u6587\u4EF6\u5217\u8868\u518D\u91CD\u8BD5\u3002",
+    dropInsertLater: "\u6587\u4EF6\u5DF2\u4E0A\u4F20\uFF0C\u8349\u7A3F\u5DF2\u66F4\u6539\u3002",
+    dropInsert: "\u63D2\u5165\u5F15\u7528",
     working: "\u6B63\u5728\u5E94\u7528\u8BBE\u7F6E\u6216\u5EFA\u7ACB\u8FDE\u63A5\u2026",
     lanOutgoing: "\u8FDE\u63A5\u5176\u4ED6\u7535\u8111",
     lanIncoming: "\u8BA9\u5176\u4ED6\u8BBE\u5907\u8FDE\u63A5\u672C\u673A",
@@ -1110,18 +1134,6 @@
     };
   }
 
-  // src/client/control-result.ts
-  function unwrapControlResult(result, fallbackMessage) {
-    if (!result.ok) {
-      let remoteCode = result.error?.details?.remoteCode;
-      throw Object.assign(new Error(result.error?.message ?? fallbackMessage), {
-        code: typeof remoteCode == "string" ? remoteCode : result.error?.code,
-        details: result.error?.details
-      });
-    }
-    return result.value;
-  }
-
   // src/client/navigation.ts
   var pendingWorkspaceSelectionKey = "dsh-desktop-remote:pending-workspace-selection";
   function storedWorkspaceSelection() {
@@ -1140,6 +1152,174 @@
   }
   function workspacesReady(snapshot) {
     return snapshot.baselinesReady === !0 || snapshot.phase === "ready";
+  }
+
+  // src/client/remote-sidebar.ts
+  function preferRemoteFiles(sidebar, feed) {
+    if (typeof sidebar.isTabEnabled != "function" || typeof sidebar.registerFileIcon != "function") return () => {
+    };
+    let original = sidebar.isTabEnabled, remote = !1, enabled = (id) => !(remote && id === "editor") && original.call(sidebar, id), release, update = (next) => {
+      remote !== next && (remote = next, remote ? (sidebar.isTabEnabled = enabled, release = sidebar.registerFileIcon({ id: "dsh-desktop-remote:files", icon: () => null })) : (sidebar.isTabEnabled === enabled && (sidebar.isTabEnabled = original), release?.(), release = void 0));
+    }, sync = (next) => {
+      try {
+        update(next);
+      } catch {
+        sidebar.isTabEnabled === enabled && (sidebar.isTabEnabled = original), remote = !1;
+      }
+    };
+    !feed.getSnapshot() && storedWorkspaceSelection() && sync(!0);
+    let stop = feed.subscribe((status) => {
+      status.controlUnavailable || sync(status.mode === "remote");
+    });
+    return () => {
+      stop(), sync(!1);
+    };
+  }
+
+  // src/workspace-transfer-limits.ts
+  function workspaceUploadMaxBytes(mode) {
+    return mode === "LAN" || mode === "P2P" ? 1024 * 1024 * 1024 : 20 * 1024 * 1024;
+  }
+
+  // src/client/workspace-drop.ts
+  function base64(bytes) {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(binary);
+  }
+  async function uploadDroppedFile(file, sessionId, selection, control, check, progress, saving) {
+    let uploadId = crypto.randomUUID(), scope = { sessionId, uploadId }, call = async (operation, extra = {}) => {
+      check();
+      let value = await control(`workspace.upload.${operation}`, { selection, params: { ...scope, ...extra } });
+      return check(), value;
+    }, committing = !1;
+    try {
+      let opened = await call("open", { name: file.name, totalBytes: file.size }), size = opened.chunkBytes;
+      if (opened.uploadId !== uploadId || !Number.isInteger(size) || size <= 0 || size > 65536) throw new Error("INVALID_OPEN");
+      for (let offset = 0; offset < file.size; offset += size) {
+        let end = Math.min(offset + size, file.size), bytes = new Uint8Array(await file.slice(offset, end).arrayBuffer());
+        if (bytes.length !== end - offset) throw new Error("INCOMPLETE_READ");
+        let ack = await call("chunk", { offset, data: base64(bytes) });
+        if (ack.uploadId !== uploadId || ack.receivedBytes !== end) throw new Error("INVALID_ACK");
+        progress(end);
+      }
+      check(), saving?.(), committing = !0;
+      let result = await call("commit");
+      if (result.bytes !== file.size || typeof result.name != "string" || !result.name || result.name.length > 240 || /[/\\"\x00-\x1f\x7f\u2028\u2029\ufffc]/u.test(result.name) || /^\.{1,2}$/.test(result.name) || result.path !== `./${result.name}`) throw new Error("INVALID_RECEIPT");
+      return /^[\p{L}\p{N}._-]+$/u.test(result.name) ? `@${result.path}` : `@"${result.path}"`;
+    } catch (error) {
+      throw await control("workspace.upload.abort", { selection, params: scope }).catch(() => {
+      }), committing ? new Error("COMMIT_UNCERTAIN") : error;
+    }
+  }
+  function insert(actions, refs, span) {
+    return actions.insertText(`${span.end ? " " : ""}${refs} `, { ...span, start: span.end });
+  }
+  function createWorkspaceDrop(React) {
+    return function(props) {
+      let { sessionId, statusFeed, control, inputActions, t } = props, anchor = React.useRef(null), [notice, setNotice] = React.useState(void 0), [busyDrop, setBusyDrop] = React.useState(!1), running = React.useRef(void 0), pendingSelection = React.useRef(void 0), writable = props.useSession((s) => !s.removed && !s.subagent), ready = props.useInput((s) => s.phase === "plain" || s.phase === "claimed"), allowed = props.useAccess("fileUploads/upload"), enabled = React.useRef(!1);
+      enabled.current = writable && ready && allowed !== !1, React.useEffect(() => {
+        setNotice(void 0), setBusyDrop(!1), pendingSelection.current = void 0;
+        let container = anchor.current?.closest("[data-conversation-content]");
+        if (!container) return;
+        let doc = container.ownerDocument, initial = statusFeed.getSnapshot(), remote = initial?.mode === "remote" || !initial && storedWorkspaceSelection() !== void 0, authority = initial?.uploadSelection, unsubscribe = statusFeed.subscribe((next) => {
+          if (next.controlUnavailable || (remote = next.mode === "remote"), next.uploadSelection === authority) return;
+          authority = next.uploadSelection;
+          let interrupted = running.current || pendingSelection.current;
+          running.current?.abort(), running.current = void 0, pendingSelection.current = void 0, setBusyDrop(!1), interrupted && setNotice({ text: t("dropChanged") });
+        }), onDrop = (event) => {
+          let status = statusFeed.getSnapshot(), transfer = event.dataTransfer;
+          if (!remote || !transfer?.files.length || event.defaultPrevented || transfer.types.includes("application/x-dsh-file") || doc.querySelector('[role="dialog"][aria-modal="true"]') || event.target?.closest?.("[data-conversation-content]") !== container || container.closest("[inert], [hidden]")) return;
+          let files = Array.from(transfer.files), directory = Array.from(transfer.items).some((item) => item.kind === "file" && item.webkitGetAsEntry?.()?.isDirectory);
+          if (!directory && files.every((file) => /^image\/(png|jpeg|webp|gif)$/i.test(file.type))) return;
+          if (event.preventDefault(), event.stopImmediatePropagation(), doc.defaultView?.dispatchEvent(new Event("dragend")), running.current || pendingSelection.current) {
+            setBusyDrop(!0);
+            return;
+          }
+          setBusyDrop(!1);
+          let selection = status?.uploadSelection;
+          if (!enabled.current || !selection || !status?.connected || !status.remoteFeatures?.workspaceUpload || !inputActions?.captureInsertion || !inputActions.insertText) {
+            setNotice({ text: t("dropUnavailable") });
+            return;
+          }
+          if (directory) {
+            setNotice({ text: t("dropDirectory") });
+            return;
+          }
+          let max = workspaceUploadMaxBytes(status.transport);
+          if (files.some((file) => file.size > max)) {
+            setNotice({ text: t("dropLimit", { mb: max / 1048576 }) });
+            return;
+          }
+          let operation = new AbortController();
+          running.current = operation;
+          let span = inputActions.captureInsertion(), check = () => {
+            if (operation.signal.throwIfAborted(), authority !== selection || !container.isConnected || container.getAttribute("data-conversation-session") !== sessionId) throw new Error("SELECTION_CHANGED");
+          };
+          (async () => {
+            let refs = [], failure = "";
+            try {
+              for (let file of files) {
+                let text = t("dropProgress", { name: file.name, current: refs.length + 1, total: files.length }), percent = -1, progress = (n) => {
+                  let next = Math.floor(n * 100 / Math.max(1, file.size));
+                  next !== percent && setNotice({ text, percent: next }), percent = next;
+                };
+                progress(0), refs.push(await uploadDroppedFile(
+                  file,
+                  sessionId,
+                  selection,
+                  control,
+                  check,
+                  progress,
+                  () => setNotice({ text: t("dropSaving", { name: file.name }), saving: !0 })
+                ));
+              }
+            } catch (error) {
+              failure = error instanceof Error && error.message === "COMMIT_UNCERTAIN" ? t("dropUncertain") : operation.signal.aborted ? t("dropCancelled") : t("dropFailed", { name: files[refs.length].name });
+            }
+            if (running.current !== operation) return;
+            if (running.current = void 0, authority !== selection || !container.isConnected || container.getAttribute("data-conversation-session") !== sessionId) {
+              setNotice({ text: t("dropChanged") });
+              return;
+            }
+            let pending = refs.join(" ");
+            pending && (!enabled.current || !insert(inputActions, pending, span)) ? (pendingSelection.current = selection, setNotice({ text: `${failure} ${t("dropInsertLater")}`, pending, selection })) : setNotice(failure ? { text: failure } : void 0);
+          })();
+        };
+        return doc.addEventListener("drop", onDrop, !0), () => {
+          unsubscribe(), doc.removeEventListener("drop", onDrop, !0), running.current?.abort(), running.current = void 0;
+        };
+      }, [sessionId, inputActions, statusFeed, control]);
+      let h = React.createElement, dismiss = () => {
+        pendingSelection.current = void 0, setNotice(void 0), setBusyDrop(!1);
+      };
+      return h("div", { ref: anchor }, (notice || busyDrop) && h(
+        "div",
+        { className: "dshRemoteDrop", role: "status" },
+        h("span", null, notice?.text, busyDrop && ` ${t("dropBusy")}`),
+        notice?.percent !== void 0 && h("progress", { max: 100, value: notice.percent, "aria-label": notice.text }),
+        notice?.pending && h("button", { type: "button", disabled: !enabled.current, onClick: () => {
+          enabled.current && notice.selection === statusFeed.getSnapshot()?.uploadSelection && notice.pending && insert(inputActions, notice.pending, inputActions.captureInsertion()) && dismiss();
+        } }, t("dropInsert")),
+        !notice?.saving && h(
+          "button",
+          { type: "button", onClick: () => running.current ? running.current.abort() : dismiss() },
+          t(notice?.percent === void 0 ? "close" : "lanCancel")
+        )
+      ));
+    };
+  }
+
+  // src/client/control-result.ts
+  function unwrapControlResult(result, fallbackMessage) {
+    if (!result.ok) {
+      let remoteCode = result.error?.details?.remoteCode;
+      throw Object.assign(new Error(result.error?.message ?? fallbackMessage), {
+        code: typeof remoteCode == "string" ? remoteCode : result.error?.code,
+        details: result.error?.details
+      });
+    }
+    return result.value;
   }
 
   // src/client/styles.ts
@@ -2012,6 +2192,8 @@
   function installStyle(clientModuleId2) {
     let style = document.createElement("style");
     return style.dataset.plugin = clientModuleId2, style.dataset.pluginCss = "dsh-desktop-remote", style.textContent = [
+      ".dshRemoteDrop{position:absolute;bottom:calc(100% + 8px);left:0;right:0;z-index:5;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--dsw-alias-bg-layer-3);border:1px solid var(--dsw-alias-border-l2);border-radius:12px;color:var(--dsw-alias-label-primary);font-size:13px;pointer-events:auto}",
+      ".dshRemoteDrop span{flex:1;min-width:0;overflow-wrap:anywhere}.dshRemoteDrop progress{width:22%;accent-color:var(--dsw-alias-brand-primary)}.dshRemoteDrop button{color:var(--dsw-alias-brand-primary);background:none;border:0;cursor:pointer;font:inherit;white-space:nowrap}",
       // Browser navigation still targets the Desktop machine until Harness exposes
       // a Remote URL resolver. Hide the native guide entry in Remote mode only.
       'html.dshDesktopRemoteBrowserUnavailable [data-sidebar-right-guide-entry="browser"]{display:none!important}',
@@ -2135,7 +2317,7 @@
   }
 
   // src/version.ts
-  var PLUGIN_VERSION = "0.3.4";
+  var PLUGIN_VERSION = "0.3.5-beta.1";
 
   // src/client/icons.ts
   var deepSeekWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAACVBMVEUAAADy8vXx8fUsA3vyAAAAAXRSTlMAQObYZgAAAOxJREFUWMPtlsEOwyAMQxP+/6OnTZMGxHGcot3wDYgfhkJbs6urprzveGtu9d1NgEdto8w93GuA7zPS2RFg7ynsCOAokbtAmLr2YaeKgJ6fxpT8jCAC0qSqPyNoO5DXdvyouj4ClFAdYaDxK09uiBDCIYBf6CxLesnR0uF2pG+JmhCqrUb0AOvjjoQaYDTCEAAgMg5grhAeAQIB+/M15IcKlnUIp4CkTCd0AKb4zVsRSJVGYEVzT0agK107IMGMEurvromEpaX4wzk/IKw378kq4LafED6Oowxfk7AP2q8W16EdM3p29Eyvrv6vF0WIBfBziKyCAAAAAElFTkSuQmCC", gptWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEX////v7+++wMf////s7O3k5OTExcrX2Ny6vMTv8PPW19yXmqRqboJmaHd3eoaqrLPs7fGMjpfb3eKlpq1eYXOxs7pWWWd+gY5HSVdRVGVub3k+QU74+Pg4OkcvMT1ISlUoKjUiIy4fICueoKkaGyUSFB21Bp+qAAAAAXRSTlMAQObYZgAABChJREFUWMPtl916qjoQhlsdEwIECEgMYCBxx/u/xT1DrFUL1LO1DtY8LSLJvPnmB4gfH//sr7TPDfvdebf/xXZbkE/4zZ0MVhGHd9zJDsv+7F3//Z69tT5wljAu3tXw+TIlzXKJlhflYmJ+5uF5WpWhb54X+C/zZCmT2wJA4dJZwus0UYjIGqWyMhVbEp4yKNRRqlv0opW5PJLJ4rFJXvP4JKDRMqturBZjkMVJFYjR6iHQDQDI4+k2k51wZbWrqwp4mR/1CVYATyko9TFGxBUqL5IvMbXSWt0T8bkGgFLqgqZBI/Uxbx5UAxLaNcCNLBpttM7wbCc1pmJOpWAsDtey68UaQMyrFgb9uxLPjqg3+nGluyKN0XUdWw0BJ0NvTFFqgzpr9J+Dh4w0Ga1qkqBNswagxdRgFPAbgHRQG5jumGWyMxrTIaRRa4AzFs0YrNMXgI4MJWnsKYFhGNMnIh/mBOPsV8CZBFjN9w8ArowxnZzDr5IcvxTaKpxJCVsoI3SWysz1UM4AqQdzlCgho1IKrK+x1mKFzisANtgEU8E7GwHDgOqxe4w9tnM166wbaA2xBMBLrTWcAGYGdCiYVUJUrMCF+7l6gklrW1RwPi8ByjuActANqhKzVWoYrFGcCFzbDgNaBrTWpncFQMcI2DfWoAiDqRCiHcYM/ZdCEKkZqfR8spj4F0CiJjv2gHL6URNoCQDaYacL6O1oFDO2eQDUFP7AKdCRdC4CRDZaNifbjA41l/uYb/SZMAFNTBGzY7sG4J2jTsJgToOzIzXF3HZqBpSOAGduXbkGEKV1OqVGqRJpRxtvwbSw5IqAiUJItwBCOT9R32FCGo3nCkAN3t0UTBRC6zDONcBeOee9pr4T+ASbnDOdc5OmtREwEEB5w8Wqgt4bOV5c7Lt9iiK8zdP/IsBbutUGX4gNwEVCqd3FUt/xYnRWt7BvPBYQjwjAGXa3ASguHVAZ/WXKlA3eZDX1wRegFsr7E2wAlB9xFbx/7MV70kFT8aqNgLL3F8nFBmA3hrn/IJHjKJOK2oj1WI4Z4FzwN/81AOhgYD6v2xbIvaZIurLC9AfvB1WLTYAoXejF1xeBL5cpBIyEbmxkZymIXwDQh1BAfOrhI1lfwtgz8tozF5T4ttf3+32AyxC6klwAgw/YVTHpoK82xYt3wLP/Bw4AAI4D7/01TLKXBj9NEz2wEuGiKpoy68S/FwCLMQAZ3gXhihaCa25vQo6RyToOz9PE6wYjJgGi1YnqZX8qMIK+TDlnargGzSv4NvFjlwXf/nfLLMrAB4O/Xl3BH0d+RIASFgDA8IYMIXgr2+cBsbDdPSwAAHjSZFmb3txETCKIxc0uWwI8rxsLJcTiVndNwyMgKljbbNN2/zcEAja2+4RgIDYN2Bu/WtAOaEodnu2dnzz/7I/Y/w/LaEcX/MdfAAAAAElFTkSuQmCC";
@@ -3711,7 +3893,7 @@
   window.__ModuleLoader__.load({
     id: clientModuleId,
     factory: (require2) => {
-      let module = { exports: {} }, React = require2("react"), RemotePluginOptions = createRemotePluginOptions(React), RemoteWorkspaceAction = createRemoteWorkspaceAction(React), RemoteSessionHeaderAction = createRemoteSessionHeaderAction(React), openHarnessSettings;
+      let module = { exports: {} }, React = require2("react"), RemotePluginOptions = createRemotePluginOptions(React), RemoteWorkspaceAction = createRemoteWorkspaceAction(React), RemoteSessionHeaderAction = createRemoteSessionHeaderAction(React), WorkspaceDrop = createWorkspaceDrop(React), openHarnessSettings;
       function RemoteSettingsLauncher(props) {
         return openHarnessSettings = props.openSettings, null;
       }
@@ -3795,7 +3977,10 @@
           }), () => {
             disposed = !0, unsubscribeWorkspaces?.(), unsubscribeSessions?.();
           };
-        }, "dsh-desktop-remote: resume selected workspace"), ctx.inject(["fileViewer"], (fileViewerContext) => {
+        }, "dsh-desktop-remote: resume selected workspace"), ctx.inject(["betterSidebar"], (context) => {
+          let sidebar = context.get("betterSidebar");
+          sidebar && context.effect(() => preferRemoteFiles(sidebar, statusFeed), "dsh-desktop-remote: native remote files");
+        }), ctx.inject(["fileViewer"], (fileViewerContext) => {
           let viewer = fileViewerContext.get("fileViewer");
           viewer !== void 0 && fileViewerContext.effect(() => {
             let unregister, latestSaveAsAllowed = !1, latestSaveAsMaxBytes = REMOTE_FILE_SAVE_AS_MAX_BYTES, unsubscribe = statusFeed.subscribe((status) => {
@@ -3869,7 +4054,12 @@
               document.removeEventListener("click", stopHostFileOpen, !0), unregister();
             };
           }, "dsh-desktop-remote: host mention source");
-        }), ctx.effect(() => ctx.locale.register(localeNamespace, { zh, en }), "dsh-desktop-remote: dictionaries"), ctx.effect(() => installStyle(clientModuleId), "dsh-desktop-remote: client styles"), ctx.effect(() => installTerminalAvailabilityNotice(statusFeed, t), "dsh-desktop-remote: terminal availability notice"), ctx.slots.inject("shell.overlay", () => ctx.slots.register({
+        }), ctx.effect(() => ctx.locale.register(localeNamespace, { zh, en }), "dsh-desktop-remote: dictionaries"), ctx.effect(() => installStyle(clientModuleId), "dsh-desktop-remote: client styles"), ctx.effect(() => installTerminalAvailabilityNotice(statusFeed, t), "dsh-desktop-remote: terminal availability notice"), ctx.slots.inject("conversation.input.overlay", () => ctx.slots.register({
+          name: "conversation.input.overlay",
+          id: "dsh-desktop-remote-workspace-drop",
+          locale: localeNamespace,
+          inject: () => ({ control, statusFeed })
+        }, WorkspaceDrop)), ctx.slots.inject("shell.overlay", () => ctx.slots.register({
           name: "shell.overlay",
           id: "dsh-desktop-remote-global-context",
           order: 20,

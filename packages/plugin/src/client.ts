@@ -1,6 +1,8 @@
 import type { Translate } from './client-locale.js'
 import { en, localeNamespace, zh } from './client-locale.js'
 import { createRemoteSessionHeaderAction } from './client/header.js'
+import { preferRemoteFiles, type BetterSidebar } from './client/remote-sidebar.js'
+import { createWorkspaceDrop } from './client/workspace-drop.js'
 import { unwrapControlResult } from './client/control-result.js'
 import { pendingWorkspaceSelectionKey, storedWorkspaceSelection, workspacesReady } from './client/navigation.js'
 import { messageOf } from './client/presentation.js'
@@ -83,6 +85,7 @@ window.__ModuleLoader__.load({
     const RemotePluginOptions = createRemotePluginOptions(React)
     const RemoteWorkspaceAction = createRemoteWorkspaceAction(React)
     const RemoteSessionHeaderAction = createRemoteSessionHeaderAction(React)
+    const WorkspaceDrop = createWorkspaceDrop(React)
     let openHarnessSettings: ((page?: string) => void) | undefined
     function RemoteSettingsLauncher(props: { openSettings?: (page?: string) => void }): unknown {
       openHarnessSettings = props.openSettings
@@ -261,6 +264,10 @@ window.__ModuleLoader__.load({
           unsubscribeSessions?.()
         }
       }, 'dsh-desktop-remote: resume selected workspace')
+      ctx.inject(['betterSidebar'], context => {
+        const sidebar = context.get<BetterSidebar>('betterSidebar')
+        if (sidebar) context.effect(() => preferRemoteFiles(sidebar, statusFeed), 'dsh-desktop-remote: native remote files')
+      })
       ctx.inject(['fileViewer'], fileViewerContext => {
         const viewer = fileViewerContext.get<FileViewerClientServiceLike>('fileViewer')
         if (viewer === undefined) return
@@ -375,6 +382,12 @@ window.__ModuleLoader__.load({
       ctx.effect(() => ctx.locale.register(localeNamespace, { zh, en }), 'dsh-desktop-remote: dictionaries')
       ctx.effect(() => installStyle(clientModuleId), 'dsh-desktop-remote: client styles')
       ctx.effect(() => installTerminalAvailabilityNotice(statusFeed, t), 'dsh-desktop-remote: terminal availability notice')
+      ctx.slots.inject('conversation.input.overlay', () => ctx.slots.register({
+        name: 'conversation.input.overlay',
+        id: 'dsh-desktop-remote-workspace-drop',
+        locale: localeNamespace,
+        inject: () => ({ control, statusFeed }),
+      }, WorkspaceDrop))
       ctx.slots.inject('shell.overlay', () => ctx.slots.register({
         name: 'shell.overlay',
         id: 'dsh-desktop-remote-global-context',

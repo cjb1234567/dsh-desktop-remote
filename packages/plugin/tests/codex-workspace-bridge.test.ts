@@ -78,6 +78,11 @@ describe('CodeX workspace and terminal bridge', () => {
     await writeFile(join(other, 'secret.txt'), 'secret')
     const resolvedRoot = await realpath(root)
     const bridge = new CodexWorkspaceBridge(async thread => thread === 'one' ? root : other, () => true)
+    const watch = new AbortController()
+    try {
+      const changes = await bridge.open('workspaceFiles/changes', { args: { workspaceFileScopeId: 'codex:one', path: resolvedRoot } }, watch.signal)
+      await expect(frame(changes)).resolves.toEqual({ kind: 'ready' })
+    } finally { watch.abort() }
     await expect(bridge.call('workspaceFiles/list', { args: { workspaceFileScopeId: 'codex:one', path: '.' } }, signal)).resolves.toMatchObject({ ok: true, value: { entries: [{ name: 'hello.txt' }] } })
     await expect(bridge.call('workspaceFiles/read', { args: { workspaceFileScopeId: 'codex:one', path: 'hello.txt', range: { offset: 0, limit: 5 } } }, signal)).resolves.toMatchObject({ ok: true, value: { text: 'hello' } })
     await expect(bridge.call('workspaceFiles/stat', { args: { workspaceFileScopeId: 'codex:one', path: 'hello.txt' } }, signal)).resolves.toMatchObject({ ok: true, value: { absolutePath: join(resolvedRoot, 'hello.txt'), version: expect.any(String), bytes: 5 } })

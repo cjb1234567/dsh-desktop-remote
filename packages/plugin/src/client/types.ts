@@ -29,6 +29,7 @@ export interface RemoteStatus {
   connected?: boolean
   recoveryGeneration?: number
   connectedTargetDeviceId?: string
+  uploadSelection?: string
   transport?: 'LAN' | 'P2P' | 'TURN' | 'Relay' | 'Disconnected'
   preferredTransports?: RemoteTransportPreference[]
   connectionProgress?: {
@@ -38,6 +39,7 @@ export interface RemoteStatus {
   }
   remoteFeatures?: {
     commandList: boolean
+    workspaceUpload?: boolean
     fileViewer: boolean
     terminal?: boolean
     pluginRoute?: boolean

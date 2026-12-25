@@ -1,8 +1,37 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { installClientPluginRouteFetch } from '../src/client/lifecycle.js'
+import { preferRemoteFiles } from '../src/client/remote-sidebar.js'
+import type { RemoteStatus } from '../src/client/types.js'
 
 const baseUrl = 'http://localhost/app/'
 const cleanups: Array<() => void> = []
+
+it('keeps the local file provider out of remote sessions across disconnect and restores it on exit or disposal', () => {
+  let push!: (status: RemoteStatus) => void
+  const stop = vi.fn()
+  const original = (id: string) => id !== 'disabled'
+  const routing: boolean[] = []
+  const reconcile = () => { routing.push(sidebar.isTabEnabled('editor')) }
+  const sidebar = { isTabEnabled: original, registerFileIcon: () => { reconcile(); return reconcile } }
+  const local = { mode: 'local' } as RemoteStatus
+  const remote = { mode: 'remote', connected: true } as RemoteStatus
+  const dispose = preferRemoteFiles(sidebar, {
+    getSnapshot: () => local, subscribe: fn => { push = fn; fn(local); return stop }, close() {},
+  })
+  push(remote)
+  expect(sidebar.isTabEnabled('disabled')).toBe(false)
+  expect(sidebar.isTabEnabled('other')).toBe(true)
+  push({ ...remote, connected: false })
+  push({ ...local, controlUnavailable: true })
+  expect(sidebar.isTabEnabled('editor')).toBe(false)
+  push(local)
+  expect(sidebar.isTabEnabled).toBe(original)
+  push(remote)
+  dispose()
+  expect(stop).toHaveBeenCalledOnce()
+  expect(sidebar.isTabEnabled).toBe(original)
+  expect(routing).toEqual([false, true, false, true])
+})
 afterEach(() => {
   while (cleanups.length > 0) cleanups.pop()!()
   vi.unstubAllGlobals()

@@ -58,6 +58,7 @@ export async function probeRemoteHostFeatures(
   }
   return {
     commandList: remoteGateway,
+    workspaceUpload: capabilities.has('workspace.upload.v1'),
     fileViewer: capabilities.has('fileviewer.read.v1'),
     terminal,
     remoteGateway,

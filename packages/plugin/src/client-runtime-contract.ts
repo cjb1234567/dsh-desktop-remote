@@ -29,6 +29,7 @@ export interface ConnectedRemote {
 
 export interface RemoteHostFeatures {
   commandList: boolean
+  workspaceUpload?: boolean
   fileViewer: boolean
   terminal: boolean
   remoteGateway: boolean

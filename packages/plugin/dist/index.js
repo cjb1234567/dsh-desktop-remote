@@ -31072,7 +31072,7 @@ import { isIP as isIP22 } from "node:net";
 import { setTimeout as setTimeout4 } from "timers/promises";
 import { createHash as createHash22 } from "crypto";
 import { randomBytes as randomBytes62 } from "crypto";
-import { createHash as createHash32, randomUUID as randomUUID4 } from "crypto";
+import { createHash as createHash32, randomUUID as randomUUID5 } from "crypto";
 import { isIPv4 as isIPv42 } from "net";
 import { randomBytes as randomBytes72 } from "crypto";
 import { isIPv4 as isIPv43 } from "net";
@@ -31087,7 +31087,7 @@ import { createHash as createHash4 } from "crypto";
 import { createSocket as createSocket3 } from "dgram";
 import { performance as performance2 } from "perf_hooks";
 import { randomUUID as randomUUID42 } from "crypto";
-import { randomUUID as randomUUID5 } from "crypto";
+import { randomUUID as randomUUID52 } from "crypto";
 import { setTimeout as setTimeout6 } from "timers/promises";
 import { randomBytes as randomBytes9 } from "crypto";
 import { isIPv4 as isIPv44 } from "net";
@@ -40134,9 +40134,9 @@ var init_lib = __esm({
         this.ufrag = ufrag;
       }
       // An ICE candidate.
-      id = randomUUID4().toString();
+      id = randomUUID5().toString();
       refreshId() {
-        this.id = randomUUID4().toString();
+        this.id = randomUUID5().toString();
       }
       static fromSdp(sdp) {
         const bits = sdp.split(" ");
@@ -42050,7 +42050,7 @@ var init_lib = __esm({
     Sendrecv = "sendrecv";
     Directions = [Inactive, Sendonly, Recvonly, Sendrecv];
     MediaStreamTrack = class extends EventTarget {
-      uuid = randomUUID5().toString();
+      uuid = randomUUID52().toString();
       /**MediaStream ID*/
       streamId;
       remote = false;
@@ -42105,7 +42105,7 @@ var init_lib = __esm({
         } else {
           Object.assign(this, props);
         }
-        this.id ??= randomUUID5().toString();
+        this.id ??= randomUUID52().toString();
       }
       addTrack(track) {
         track.streamId = this.id;
@@ -102198,6 +102198,7 @@ async function probeRemoteHostFeatures(client, clientVersion) {
   }
   return {
     commandList: remoteGateway,
+    workspaceUpload: capabilities.has("workspace.upload.v1"),
     fileViewer: capabilities.has("fileviewer.read.v1"),
     terminal,
     remoteGateway,
@@ -109761,6 +109762,214 @@ function serializedBytes(value) {
   return new TextEncoder().encode(JSON.stringify(value)).byteLength;
 }
 
+// src/workspace-transfer-limits.ts
+function workspaceUploadMaxBytes(mode2) {
+  return mode2 === "LAN" || mode2 === "P2P" ? 1024 * 1024 * 1024 : 20 * 1024 * 1024;
+}
+
+// src/workspace-upload.ts
+import { randomUUID as randomUUID3 } from "node:crypto";
+import { constants } from "node:fs";
+import { link, lstat, open as open3, realpath, stat as stat2, unlink } from "node:fs/promises";
+import { extname, isAbsolute, join as join2 } from "node:path";
+var WORKSPACE_UPLOAD_BYTES = 20 * 1024 * 1024;
+var WORKSPACE_UPLOAD_CHUNK = 64 * 1024;
+var scope2 = external_exports2.object({ sessionId: external_exports2.string().min(1).max(512), uploadId: external_exports2.string().uuid() }).strict();
+var openParams = scope2.extend({ name: external_exports2.string().min(1), totalBytes: external_exports2.number().int().min(0).max(workspaceUploadMaxBytes("LAN")) }).strict();
+var chunkParams = scope2.extend({ offset: external_exports2.number().int().min(0), data: external_exports2.string().min(1).max(Math.ceil(WORKSPACE_UPLOAD_CHUNK / 3) * 4) }).strict();
+var uploadRequests = {
+  "workspace.upload.open": openParams,
+  "workspace.upload.chunk": chunkParams,
+  "workspace.upload.commit": scope2,
+  "workspace.upload.abort": scope2
+};
+var WorkspaceUploadHost = class {
+  constructor(resolveRoot, ttlMs = 12e4, transportMode = () => void 0) {
+    this.resolveRoot = resolveRoot;
+    this.ttlMs = ttlMs;
+    this.transportMode = transportMode;
+    this.timer = setInterval(() => {
+      void this.serialize(() => this.expire()).catch(() => void 0);
+    }, Math.min(ttlMs, 3e4));
+    this.timer.unref();
+  }
+  uploads = /* @__PURE__ */ new Map();
+  completed = /* @__PURE__ */ new Map();
+  queue = Promise.resolve();
+  lifetime = new AbortController();
+  timer;
+  closed = false;
+  call(method, input5) {
+    return this.serialize(async () => {
+      if (this.closed) throw failure4("UPLOAD_CLOSED");
+      await this.expire();
+      try {
+        switch (method) {
+          case "workspace.upload.open":
+            return await this.begin(input5);
+          case "workspace.upload.chunk":
+            return await this.append(input5);
+          case "workspace.upload.commit":
+            return await this.commit(input5);
+          case "workspace.upload.abort": {
+            const p = scope2.parse(input5);
+            const upload = this.uploads.get(p.uploadId);
+            if (upload && upload.sessionId !== p.sessionId) throw failure4("UPLOAD_NOT_FOUND");
+            if (upload) await this.discard(p.uploadId, upload);
+            return { aborted: true };
+          }
+          default:
+            throw failure4("METHOD_NOT_FOUND");
+        }
+      } catch (error123) {
+        const p = scope2.safeParse(input5 && typeof input5 === "object" ? { sessionId: input5.sessionId, uploadId: input5.uploadId } : input5);
+        const upload = p.success ? this.uploads.get(p.data.uploadId) : void 0;
+        if (p.success && upload?.sessionId === p.data.sessionId) await this.discard(p.data.uploadId, upload);
+        if (error123 instanceof external_exports2.ZodError || error123 instanceof RpcError) throw error123;
+        throw failure4("UPLOAD_FAILED");
+      }
+    });
+  }
+  closeAll() {
+    this.closed = true;
+    this.lifetime.abort();
+    clearInterval(this.timer);
+    return this.serialize(async () => {
+      await Promise.all([...this.uploads].map(([id6, upload]) => this.discard(id6, upload)));
+      this.completed.clear();
+    });
+  }
+  serialize(operation) {
+    const next = this.queue.then(operation);
+    this.queue = next.catch(() => void 0);
+    return next;
+  }
+  async begin(input5) {
+    const p = openParams.parse(input5);
+    if (p.totalBytes > workspaceUploadMaxBytes(this.transportMode())) throw failure4("UPLOAD_LIMIT");
+    if (!validName(p.name)) throw failure4("UPLOAD_INVALID_NAME");
+    if (this.uploads.has(p.uploadId) || this.completed.has(p.uploadId)) throw failure4("UPLOAD_ID_IN_USE");
+    if (this.uploads.size >= 2) throw failure4("UPLOAD_LIMIT");
+    const sourceRoot = await this.sessionRoot(p.sessionId);
+    this.assertLive();
+    if (!sourceRoot || !isAbsolute(sourceRoot)) throw failure4("UPLOAD_WORKSPACE_UNAVAILABLE");
+    const root = await realpath(sourceRoot);
+    const directory = await stat2(root);
+    if (!directory.isDirectory()) throw failure4("UPLOAD_WORKSPACE_UNAVAILABLE");
+    const temp = join2(root, `.dsh-upload-${randomUUID3()}.part`);
+    const handle = await open3(temp, constants.O_CREAT | constants.O_EXCL | constants.O_RDWR | (constants.O_NOFOLLOW ?? 0), 384);
+    const upload = { ...p, received: 0, touched: Date.now(), root, sourceRoot, dev: directory.dev, ino: directory.ino, temp, handle };
+    this.uploads.set(p.uploadId, upload);
+    await this.validateRoot(upload);
+    return { uploadId: p.uploadId, chunkBytes: WORKSPACE_UPLOAD_CHUNK };
+  }
+  async append(input5) {
+    const p = chunkParams.parse(input5);
+    const upload = this.requireUpload(p);
+    const data2 = Buffer.from(p.data, "base64");
+    if (!data2.length || data2.length > WORKSPACE_UPLOAD_CHUNK || data2.toString("base64") !== p.data || p.offset !== upload.received || upload.received + data2.length > upload.totalBytes) throw failure4("UPLOAD_INVALID_CHUNK");
+    await this.validateRoot(upload);
+    let written = 0;
+    while (written < data2.length) {
+      const result = await upload.handle.write(data2, written, data2.length - written, upload.received + written);
+      if (!result.bytesWritten) throw failure4("UPLOAD_FAILED");
+      written += result.bytesWritten;
+    }
+    this.assertLive();
+    upload.received += data2.length;
+    upload.touched = Date.now();
+    return { uploadId: p.uploadId, receivedBytes: upload.received };
+  }
+  async commit(input5) {
+    const p = scope2.parse(input5);
+    const prior = this.completed.get(p.uploadId);
+    if (prior) {
+      if (prior.sessionId !== p.sessionId) throw failure4("UPLOAD_NOT_FOUND");
+      return prior.result;
+    }
+    const upload = this.requireUpload(p);
+    if (upload.received !== upload.totalBytes) throw failure4("UPLOAD_INCOMPLETE");
+    await this.validateRoot(upload);
+    await upload.handle.sync();
+    const original = await upload.handle.stat();
+    const temp = await lstat(upload.temp);
+    if (!temp.isFile() || temp.dev !== original.dev || temp.ino !== original.ino || temp.size !== upload.totalBytes) throw failure4("UPLOAD_WORKSPACE_CHANGED");
+    const extension = extname(upload.name);
+    const stem = upload.name.slice(0, upload.name.length - extension.length);
+    for (let suffix = 0; suffix < 1e4; suffix++) {
+      await this.validateRoot(upload);
+      const name3 = suffix === 0 ? upload.name : `${stem} (${suffix})${extension}`;
+      try {
+        await link(upload.temp, join2(upload.root, name3));
+      } catch (error123) {
+        if (error123.code === "EEXIST") continue;
+        throw error123;
+      }
+      const result = { name: name3, path: `./${name3}`, bytes: upload.totalBytes };
+      this.completed.set(p.uploadId, { sessionId: p.sessionId, result, touched: Date.now() });
+      if (this.completed.size > 64) this.completed.delete(this.completed.keys().next().value);
+      await this.discard(p.uploadId, upload);
+      return result;
+    }
+    throw failure4("UPLOAD_NAME_CONFLICT");
+  }
+  requireUpload(p) {
+    const upload = this.uploads.get(p.uploadId);
+    if (!upload || upload.sessionId !== p.sessionId) throw failure4("UPLOAD_NOT_FOUND");
+    return upload;
+  }
+  assertLive() {
+    if (this.closed) throw failure4("UPLOAD_CLOSED");
+  }
+  async sessionRoot(sessionId) {
+    const signal = AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(15e3)]);
+    let onAbort;
+    try {
+      signal.throwIfAborted();
+      return await Promise.race([
+        this.resolveRoot(sessionId, signal),
+        new Promise((_, reject) => {
+          onAbort = () => reject(failure4(this.closed ? "UPLOAD_CLOSED" : "UPLOAD_TIMEOUT"));
+          signal.addEventListener("abort", onAbort, { once: true });
+          if (signal.aborted) onAbort();
+        })
+      ]);
+    } finally {
+      if (onAbort) signal.removeEventListener("abort", onAbort);
+    }
+  }
+  async validateRoot(upload) {
+    if (upload.totalBytes > workspaceUploadMaxBytes(this.transportMode())) throw failure4("UPLOAD_LIMIT");
+    const current = await this.sessionRoot(upload.sessionId);
+    this.assertLive();
+    if (current !== upload.sourceRoot || await realpath(current) !== upload.root || await realpath(upload.root) !== upload.root) throw failure4("UPLOAD_WORKSPACE_CHANGED");
+    const directory = await stat2(upload.root);
+    if (!directory.isDirectory() || directory.dev !== upload.dev || directory.ino !== upload.ino) throw failure4("UPLOAD_WORKSPACE_CHANGED");
+  }
+  async discard(id6, upload) {
+    this.uploads.delete(id6);
+    const original = await upload.handle.stat().catch(() => void 0);
+    await upload.handle.close().catch(() => void 0);
+    try {
+      const root = await lstat(upload.root);
+      const temp = await lstat(upload.temp);
+      if (original && root.isDirectory() && root.dev === upload.dev && root.ino === upload.ino && temp.isFile() && temp.dev === original.dev && temp.ino === original.ino) await unlink(upload.temp);
+    } catch {
+    }
+  }
+  async expire() {
+    const cutoff = Date.now() - this.ttlMs;
+    await Promise.all([...this.uploads].filter(([, u]) => u.touched <= cutoff).map(([id6, u]) => this.discard(id6, u)));
+    for (const [id6, entry] of this.completed) if (entry.touched <= cutoff) this.completed.delete(id6);
+  }
+};
+function failure4(code) {
+  return new RpcError(code, "The workspace upload could not be completed.");
+}
+function validName(name3) {
+  return Buffer.byteLength(name3, "utf8") <= 220 && name3 !== "." && name3 !== ".." && !/[/\\\x00-\x1f\x7f<>:"|?*]/u.test(name3) && !/[. ]$/u.test(name3) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(name3) && !name3.startsWith(".dsh-upload-");
+}
+
 // src/client-control.ts
 var ClientControl = class {
   constructor(context) {
@@ -109769,6 +109978,19 @@ var ClientControl = class {
   async handleControl(endpoint, payload, signal) {
     try {
       if (endpoint === "status") return ok(await this.context.detailedStatus());
+      if (Object.hasOwn(uploadRequests, endpoint)) {
+        const { selection, params } = record4(payload);
+        const remote = this.context.activeRemote();
+        const current = () => remote !== void 0 && remote === this.context.activeRemote() && typeof selection === "string" && this.context.uploadSelection() === selection;
+        if (!remote || !current()) throw new ClientModeError("REMOTE_NOT_CONNECTED", "Remote workspace selection changed.");
+        if (!remote.features.workspaceUpload) throw new ClientModeError("FEATURE_NOT_SUPPORTED", "Workspace upload unavailable.");
+        const method = endpoint;
+        const request = uploadRequests[method].safeParse(params);
+        if (!request.success) throw new ClientModeError("INVALID_MESSAGE", "Invalid upload request.");
+        const result = await remote.client.rpc(method, request.data, signal);
+        if (!current()) throw new ClientModeError("REMOTE_NOT_CONNECTED", "Remote workspace selection changed.");
+        return ok(result);
+      }
       if (endpoint === "client.authorization.status") {
         return ok({ hasCredentials: this.context.lan === true || await this.context.server.hasStoredAuthorization(), ...this.context.lan ? { mode: "lan" } : {} });
       }
@@ -110744,7 +110966,7 @@ function requestArg2(args) {
 function success4(value) {
   return { ok: true, value };
 }
-function failure4(code, message, details2 = {}) {
+function failure5(code, message, details2 = {}) {
   return { ok: false, error: { code, message, details: details2 } };
 }
 function ok2(value) {
@@ -112047,7 +112269,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
         case "workspace/rename":
           return business2(await this.renameWorkspace(requestArg2(args)));
         case "workspace/delete":
-          return business2(failure4("workspace-read-only", "CodeX virtual Workspaces cannot be deleted."));
+          return business2(failure5("workspace-read-only", "CodeX virtual Workspaces cannot be deleted."));
         case "workspace/insertBefore":
           return business2({
             workspaceIds: nativeVisibleWorkspaces(await this.currentCatalog(signal), this.selectedWorkspaceId).map((item) => item.workspaceId)
@@ -112079,7 +112301,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
         case "session/rename":
           return business2(await this.renameSession(requestArg2(args), signal));
         case "session/updateQueue":
-          return business2(failure4("queue-item-not-found", "CodeX does not expose a DSH inbox queue."));
+          return business2(failure5("queue-item-not-found", "CodeX does not expose a DSH inbox queue."));
         case "session/attachment":
           return business2(await this.attachment(requestArg2(args), signal));
         case "session/modelCatalog":
@@ -112104,7 +112326,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
         case "session/canOpenWorkspacePath":
           return business2(this.selectedWorkspaceId !== void 0);
         case "session/openWorkspacePath":
-          return business2(failure4("bad-request", "Opening Host paths is unavailable in CodeX mode."));
+          return business2(failure5("bad-request", "Opening Host paths is unavailable in CodeX mode."));
         case "host/describe":
           return business2(success4(await this.describeHost(signal)));
         case "host/listDirectory":
@@ -112265,11 +112487,11 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
     const directory = await this.models(signal);
     const available = directory.models.get(model);
     if (provider !== CODEX_PROVIDER || available === void 0) {
-      return failure4("model-unavailable", "The selected CodeX model is unavailable on this Host.");
+      return failure5("model-unavailable", "The selected CodeX model is unavailable on this Host.");
     }
     const supportedEfforts = available.reasoning?.efforts.map((effort) => effort.id) ?? [];
     if (reasoningEffort !== void 0 && !supportedEfforts.includes(reasoningEffort)) {
-      return failure4("model-unavailable", "The selected reasoning effort is unavailable for this CodeX model.");
+      return failure5("model-unavailable", "The selected reasoning effort is unavailable for this CodeX model.");
     }
     const selected = {
       provider,
@@ -112333,7 +112555,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
   async searchSessions(request, signal) {
     const query = requiredString2(request.query, "query").trim();
     if (query.length === 0 || query.length > 500 || query.includes("\0")) {
-      return failure4("bad-request", "The CodeX Session search query is invalid.");
+      return failure5("bad-request", "The CodeX Session search query is invalid.");
     }
     const catalog = await this.currentCatalog(signal);
     const needle = query.toLocaleLowerCase();
@@ -112352,20 +112574,20 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
   }
   async createWorkspace(request, signal) {
     const path = string8(request.path);
-    if (path === void 0 || path.trim() === "") return failure4("bad-request", "A CodeX working directory is required.");
+    if (path === void 0 || path.trim() === "") return failure5("bad-request", "A CodeX working directory is required.");
     const catalog = await this.currentCatalog(signal);
     const existing = catalog.workspaces.find((item) => item.path === path);
     if (existing !== void 0) return success4({ workspace: nativeWorkspace2(existing), created: false });
-    return failure4("workspace-not-found", "The selected directory is not visible to CodeX Remote.");
+    return failure5("workspace-not-found", "The selected directory is not visible to CodeX Remote.");
   }
   async renameWorkspace(request) {
-    return failure4("workspace-read-only", `CodeX virtual Workspace ${string8(request.workspaceId) ?? ""} cannot be renamed.`);
+    return failure5("workspace-read-only", `CodeX virtual Workspace ${string8(request.workspaceId) ?? ""} cannot be renamed.`);
   }
   async workspaceForSession(request, signal) {
     const sessionId = string8(request.sessionId);
     const catalog = await this.currentCatalog(signal);
     const workspace2 = catalog.workspaces.find((item) => sessionId !== void 0 && item.sessionIds.includes(sessionId));
-    return workspace2 === void 0 ? failure4("workspace-not-found", "The CodeX virtual Workspace was not found.") : success4({ workspace: nativeWorkspace2(workspace2) });
+    return workspace2 === void 0 ? failure5("workspace-not-found", "The CodeX virtual Workspace was not found.") : success4({ workspace: nativeWorkspace2(workspace2) });
   }
   selectedWorkspace(catalog) {
     return this.selectedWorkspaceId === void 0 ? void 0 : catalog.workspaces.find((item) => item.workspaceId === this.selectedWorkspaceId);
@@ -112387,14 +112609,14 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
   async listDirectory(request, signal) {
     const catalog = await this.currentCatalog(signal);
     const workspace2 = this.selectedWorkspace(catalog);
-    if (workspace2 === void 0) return failure4("workspace-not-found", "The CodeX virtual Workspace was not found.");
+    if (workspace2 === void 0) return failure5("workspace-not-found", "The CodeX virtual Workspace was not found.");
     const path = string8(request.path) ?? workspace2.path;
     if (!containsPath(workspace2.path, path)) {
-      return failure4("workspace-not-found", "The selected directory is outside the current CodeX virtual Workspace.");
+      return failure5("workspace-not-found", "The selected directory is outside the current CodeX virtual Workspace.");
     }
     const listing = record6(await this.client.request("dsh/directoryList", { path }, signal));
     if (!isCodexDirectoryListing(listing)) {
-      return failure4("internal", "CodeX Remote returned an invalid directory listing.");
+      return failure5("internal", "CodeX Remote returned an invalid directory listing.");
     }
     const listedPaths = [
       listing.path,
@@ -112403,7 +112625,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
       ...listing.entries.map((item) => item.path)
     ];
     if (listedPaths.some((path2) => !containsPath(workspace2.path, path2))) {
-      return failure4("internal", "CodeX Remote returned a directory outside the current Workspace.");
+      return failure5("internal", "CodeX Remote returned a directory outside the current Workspace.");
     }
     return success4(listing);
   }
@@ -112419,9 +112641,9 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
     const workspaceId = string8(request.workspaceId) ?? this.selectedWorkspaceId;
     const workspace2 = workspaceId === void 0 ? void 0 : catalog.workspaces.find((item) => item.workspaceId === workspaceId);
     const cwd2 = string8(request.cwd) ?? workspace2?.path;
-    if (cwd2 === void 0) return failure4("workspace-not-found", "The CodeX virtual Workspace was not found.");
+    if (cwd2 === void 0) return failure5("workspace-not-found", "The CodeX virtual Workspace was not found.");
     if (workspace2 !== void 0 && !containsPath(workspace2.path, cwd2)) {
-      return failure4("workspace-not-found", "The selected directory is outside the current CodeX virtual Workspace.");
+      return failure5("workspace-not-found", "The selected directory is outside the current CodeX virtual Workspace.");
     }
     const directory = await this.models(signal);
     const selection = directory.default;
@@ -112434,7 +112656,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
     const permissionPreset2 = codexPermissionPresetFromResponse(result) ?? requestedPreset;
     const thread = { ...record6(result.thread), cwd: cwd2, turns: array4(record6(result.thread).turns) };
     const projected = projectCodexThread(thread);
-    if (projected === void 0) return failure4("internal", "CodeX returned an invalid Thread.");
+    if (projected === void 0) return failure5("internal", "CodeX returned an invalid Thread.");
     this.pendingThreads.set(projected.nativeId, thread);
     this.blankThreads.add(projected.nativeId);
     this.selectedModels.set(projected.id, selection);
@@ -112457,7 +112679,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
     }, signal));
     const permissionPreset2 = codexPermissionPresetFromResponse(result);
     const projected = projectCodexThread(record6(result.thread));
-    if (projected === void 0) return failure4("internal", "CodeX returned an invalid forked Thread.");
+    if (projected === void 0) return failure5("internal", "CodeX returned an invalid forked Thread.");
     this.selectedModels.set(projected.id, this.modelSelection(sessionId, await this.models(signal)));
     this.setPermissionSelection(projected.id, permissionPreset2);
     await this.refreshAndPublishWorkspaces();
@@ -112469,7 +112691,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
     const sessionId = requiredString2(request.sessionId, "sessionId");
     const content = array4(request.content);
     const input5 = codexPromptInput(content);
-    if (input5 === void 0) return failure4("attachment-error", "CodeX virtual Sessions accept text and pasted PNG, JPEG, WebP, or GIF images only.");
+    if (input5 === void 0) return failure5("attachment-error", "CodeX virtual Sessions accept text and pasted PNG, JPEG, WebP, or GIF images only.");
     const threadId = nativeThreadId(sessionId);
     const selection = this.modelSelection(sessionId, await this.models(signal));
     const isFreshBlankThread = this.blankThreads.has(threadId) || this.pendingThreads.has(threadId);
@@ -112487,7 +112709,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
     const mode2 = request.mode === "steer" ? "turn/steer" : "turn/start";
     if (mode2 === "turn/steer") {
       const active = this.activeTurnId(threadId);
-      if (active === void 0) return failure4("steer-unavailable", "The CodeX Thread has no active turn to steer.");
+      if (active === void 0) return failure5("steer-unavailable", "The CodeX Thread has no active turn to steer.");
       await this.client.request(mode2, { threadId, expectedTurnId: active, input: input5 }, signal);
     } else {
       await this.client.request(mode2, {
@@ -112503,14 +112725,14 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
     const sessionId = requiredString2(request.sessionId, "sessionId");
     const attachmentId = requiredString2(request.attachmentId, "attachmentId");
     if (!attachmentId.startsWith(CODEX_IMAGE_ATTACHMENT_PREFIX2)) {
-      return failure4("attachment-error", "The CodeX image is not available in this virtual Session.", { reason: "not-referenced" });
+      return failure5("attachment-error", "The CodeX image is not available in this virtual Session.", { reason: "not-referenced" });
     }
     nativeThreadId(sessionId);
     const cached3 = this.imageAttachments.get(attachmentId);
     if (cached3?.sessionId === sessionId) return success4({ attachment: cached3.attachment, data: cached3.data });
     await this.hydrateImageAttachments(sessionId, signal);
     const hydrated = this.imageAttachments.get(attachmentId);
-    return hydrated?.sessionId === sessionId ? success4({ attachment: hydrated.attachment, data: hydrated.data }) : failure4("attachment-error", "The CodeX image is not available in this virtual Session.", { reason: "not-referenced" });
+    return hydrated?.sessionId === sessionId ? success4({ attachment: hydrated.attachment, data: hydrated.data }) : failure5("attachment-error", "The CodeX image is not available in this virtual Session.", { reason: "not-referenced" });
   }
   async hydrateImageAttachments(sessionId, signal) {
     const threadId = nativeThreadId(sessionId);
@@ -112798,7 +113020,7 @@ function writeText(res, status2, body) {
 // src/harness-version.ts
 import { readFile as readFile2, realpath as realpathEntrypoint } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { dirname as dirname2, isAbsolute, join as join2 } from "node:path";
+import { dirname as dirname2, isAbsolute as isAbsolute2, join as join3 } from "node:path";
 var HARNESS_PACKAGE_NAME = "@deepseek-ai/dsh";
 function normalizeHarnessVersion(value) {
   if (typeof value !== "string") return void 0;
@@ -112825,16 +113047,16 @@ async function readHarnessManifestVersion(manifestPath) {
   }
 }
 async function readHarnessDistributionVersion(entrypoint = process.argv[1]) {
-  if (entrypoint === void 0 || !isAbsolute(entrypoint)) return void 0;
+  if (entrypoint === void 0 || !isAbsolute2(entrypoint)) return void 0;
   let resolvedEntrypoint = entrypoint;
   try {
     resolvedEntrypoint = await realpathEntrypoint(entrypoint);
   } catch {
   }
-  if (!isAbsolute(resolvedEntrypoint)) return void 0;
+  if (!isAbsolute2(resolvedEntrypoint)) return void 0;
   let directory = dirname2(resolvedEntrypoint);
   for (let depth = 0; depth < 8; depth += 1) {
-    const version3 = await readHarnessManifestVersion(join2(directory, "package.json"));
+    const version3 = await readHarnessManifestVersion(join3(directory, "package.json"));
     if (version3 !== void 0) return version3;
     const parent = dirname2(directory);
     if (parent === directory) break;
@@ -113388,7 +113610,7 @@ function normalizeThemeNamespace(namespace) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.4";
+var PLUGIN_VERSION = "0.3.5-beta.1";
 
 // src/diagnostics.ts
 var DIAGNOSTIC_ENTRY_LIMIT = 2e3;
@@ -113672,18 +113894,13 @@ function errorCode2(error123) {
   return name3 === "TimeoutError" ? "TIMEOUT" : "NETWORK_ERROR";
 }
 
-// src/workspace-transfer-limits.ts
-function workspaceUploadMaxBytes(mode2) {
-  return mode2 === "LAN" || mode2 === "P2P" ? 1024 * 1024 * 1024 : 20 * 1024 * 1024;
-}
-
 // src/remote-file-upload.ts
-import { constants } from "node:fs";
-import { open as open3 } from "node:fs/promises";
-import { randomUUID as randomUUID3 } from "node:crypto";
+import { constants as constants2 } from "node:fs";
+import { open as open4 } from "node:fs/promises";
+import { randomUUID as randomUUID4 } from "node:crypto";
 var CHUNK = 64 * 1024;
 async function uploadRemoteFile(client, sessionId, localPath, name3, signal, assertCurrent) {
-  const uploadId = randomUUID3();
+  const uploadId = randomUUID4();
   const scope3 = { sessionId, uploadId };
   let file3;
   let remoteOpened = false;
@@ -113701,7 +113918,7 @@ async function uploadRemoteFile(client, sessionId, localPath, name3, signal, ass
     return result;
   };
   try {
-    file3 = await open3(localPath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    file3 = await open4(localPath, constants2.O_RDONLY | (constants2.O_NOFOLLOW ?? 0) | (constants2.O_NONBLOCK ?? 0));
     check3();
     const before = await file3.stat();
     totalBytes = before.size;
@@ -113735,17 +113952,17 @@ async function uploadRemoteFile(client, sessionId, localPath, name3, signal, ass
 }
 
 // src/remote-session-tools.ts
-import { basename as basename2, isAbsolute as isAbsolute2 } from "node:path";
+import { basename as basename2, isAbsolute as isAbsolute3 } from "node:path";
 
 // src/remote-file-download.ts
-import { mkdir as mkdir2, mkdtemp, open as open4, rm as rm2 } from "node:fs/promises";
+import { mkdir as mkdir2, mkdtemp, open as open5, rm as rm2 } from "node:fs/promises";
 import { homedir as homedir2 } from "node:os";
-import { join as join3 } from "node:path";
+import { join as join4 } from "node:path";
 var MAX_BYTES = 50 * 1024 * 1024;
 var CHUNK_BYTES = 256 * 1024;
 var identity = external_exports2.object({ absolutePath: external_exports2.string().min(1), version: external_exports2.string().min(1), bytes: external_exports2.number().int().min(0).max(MAX_BYTES) });
 var chunkSchema = identity.extend({ offset: external_exports2.number().int().min(0), data: external_exports2.instanceof(Uint8Array), eof: external_exports2.boolean() });
-async function downloadRemoteFile(gateway, sessionId, path, signal, assertCurrent, downloads = join3(homedir2(), "Downloads")) {
+async function downloadRemoteFile(gateway, sessionId, path, signal, assertCurrent, downloads = join4(homedir2(), "Downloads")) {
   const call = async (method, extra = {}) => {
     signal.throwIfAborted();
     const result = await gateway.invoke({
@@ -113760,11 +113977,11 @@ async function downloadRemoteFile(gateway, sessionId, path, signal, assertCurren
   };
   const before = identity.parse(await call("stat"));
   await mkdir2(downloads, { recursive: true });
-  const directory = await mkdtemp(join3(downloads, "dsh-desktop-remote-"));
+  const directory = await mkdtemp(join4(downloads, "dsh-desktop-remote-"));
   const name3 = (path.split(/[\\/]/).at(-1) ?? "").replace(/[^\p{L}\p{N}._-]/gu, "_").slice(0, 120);
-  const localPath = join3(directory, !name3 || name3 === "." || name3 === ".." ? "download" : name3);
+  const localPath = join4(directory, !name3 || name3 === "." || name3 === ".." ? "download" : name3);
   try {
-    const file3 = await open4(localPath, "wx", 384);
+    const file3 = await open5(localPath, "wx", 384);
     try {
       let offset = 0;
       for (; ; ) {
@@ -113809,7 +114026,7 @@ var cursor = external_exports2.object({ throughSeq: sequence, beforeSeq: sequenc
 var sessionToolInputs = {
   remote_upload_file: session.extend({
     operationId,
-    localPath: external_exports2.string().min(1).max(4096).refine((value) => isAbsolute2(value) && !value.includes("\0")),
+    localPath: external_exports2.string().min(1).max(4096).refine((value) => isAbsolute3(value) && !value.includes("\0")),
     name: external_exports2.string().min(1).refine((value) => Buffer.byteLength(value, "utf8") <= 220 && value !== "." && value !== ".." && !/[\\/:\x00-\x1f\x7f]/u.test(value)).optional()
   }),
   remote_download_file: session.extend({ path: external_exports2.string().min(1).max(4096).refine((value) => !value.includes("\0") && !value.startsWith("/") && !value.includes("\\") && !value.includes(":") && value.split("/").every((part) => part !== ".." && part !== "")) }),
@@ -114210,8 +114427,8 @@ var ObservedState = class {
 import { platform } from "node:os";
 
 // src/server-credentials.ts
-import { chmod as chmod2, mkdir as mkdir3, readFile as readFile3, rename as rename2, rm as rm3, stat as stat2, writeFile as writeFile2 } from "node:fs/promises";
-import { dirname as dirname3, join as join4 } from "node:path";
+import { chmod as chmod2, mkdir as mkdir3, readFile as readFile3, rename as rename2, rm as rm3, stat as stat3, writeFile as writeFile2 } from "node:fs/promises";
+import { dirname as dirname3, join as join5 } from "node:path";
 var credentialSchema = external_exports2.object({
   schemaVersion: external_exports2.literal(1),
   serverUrl: external_exports2.string().url(),
@@ -114226,7 +114443,7 @@ var credentialSchema = external_exports2.object({
 var ServerCredentialStore = class {
   path;
   constructor(directory) {
-    this.path = join4(directory, "server-credentials.json");
+    this.path = join5(directory, "server-credentials.json");
   }
   /** Serialize the complete read/refresh/write transaction across processes.
    * Never steal an old lock: a suspended owner may still consume a one-use token.
@@ -114292,12 +114509,12 @@ async function atomicWrite(path, contents) {
 }
 async function assertPrivateMode2(path) {
   if (process.platform === "win32") return;
-  const mode2 = (await stat2(path)).mode & 511;
+  const mode2 = (await stat3(path)).mode & 511;
   if ((mode2 & 63) !== 0) throw new ServerCredentialsInvalidError("server credentials permissions must be 0600");
 }
 async function exists2(path) {
   try {
-    await stat2(path);
+    await stat3(path);
     return true;
   } catch (error123) {
     if (error123 instanceof Error && "code" in error123 && error123.code === "ENOENT") return false;
@@ -115538,7 +115755,7 @@ import { networkInterfaces as networkInterfaces2 } from "node:os";
 // src/native-rtc-helper.ts
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
-import { delimiter, dirname as dirname4, join as join5 } from "node:path";
+import { delimiter, dirname as dirname4, join as join6 } from "node:path";
 import { fileURLToPath } from "node:url";
 var cachedExternalFactory;
 var cachedExternalFactoryResolved = false;
@@ -115589,21 +115806,21 @@ function nodeBinaryCandidates() {
   add3(process.env.DSH_DESKTOP_REMOTE_NODE);
   add3(process.env.NODE);
   add3(process.execPath);
-  for (const part of (process.env.PATH ?? "").split(delimiter)) add3(join5(part, process.platform === "win32" ? "node.exe" : "node"));
+  for (const part of (process.env.PATH ?? "").split(delimiter)) add3(join6(part, process.platform === "win32" ? "node.exe" : "node"));
   add3("/opt/homebrew/bin/node");
   add3("/usr/local/bin/node");
   add3("/usr/bin/node");
-  add3(join5(process.env.HOME ?? "", ".volta", "bin", process.platform === "win32" ? "node.exe" : "node"));
-  add3(join5(process.env.HOME ?? "", ".asdf", "shims", process.platform === "win32" ? "node.exe" : "node"));
-  add3(join5(process.env.HOME ?? "", ".local", "bin", process.platform === "win32" ? "node.exe" : "node"));
+  add3(join6(process.env.HOME ?? "", ".volta", "bin", process.platform === "win32" ? "node.exe" : "node"));
+  add3(join6(process.env.HOME ?? "", ".asdf", "shims", process.platform === "win32" ? "node.exe" : "node"));
+  add3(join6(process.env.HOME ?? "", ".local", "bin", process.platform === "win32" ? "node.exe" : "node"));
   for (const nvmNode of nvmNodeCandidates()) add3(nvmNode);
   return candidates;
 }
 function nvmNodeCandidates() {
-  const root = join5(process.env.HOME ?? "", ".nvm", "versions", "node");
+  const root = join6(process.env.HOME ?? "", ".nvm", "versions", "node");
   if (root === "" || !existsSync(root)) return [];
   try {
-    return readdirSync(root).map((version3) => join5(root, version3, "bin", process.platform === "win32" ? "node.exe" : "node")).sort((left, right) => right.localeCompare(left, "en", { numeric: true }));
+    return readdirSync(root).map((version3) => join6(root, version3, "bin", process.platform === "win32" ? "node.exe" : "node")).sort((left, right) => right.localeCompare(left, "en", { numeric: true }));
   } catch {
     return [];
   }
@@ -116649,6 +116866,7 @@ var ClientModeRuntime = class {
       startClientOAuthQrLogin: (...args) => owner.startClientOAuthQrLogin(...args),
       pollClientOAuthQrLogin: (...args) => owner.pollClientOAuthQrLogin(...args),
       activeRemote: (...args) => owner.activeRemote(...args),
+      uploadSelection: () => owner.uploadSelection(),
       get preview() {
         return owner.preview;
       },
@@ -116715,6 +116933,9 @@ var ClientModeRuntime = class {
   preview;
   identity;
   connected;
+  // A catalog preview can replace `connected` without selecting its Gateway.
+  // Bind drops to the exact selected carrier, even on same-host reselection.
+  uploadTarget;
   pendingWorkspaceSelection;
   codexVirtual;
   codexVirtualSelection;
@@ -116796,6 +117017,7 @@ var ClientModeRuntime = class {
       recoveryGeneration: this.recoveryGeneration,
       transport: this.connected?.client.getStats().mode ?? "Disconnected",
       connectedTargetDeviceId: this.connected?.target.deviceId,
+      uploadSelection: this.uploadSelection(),
       preferredTransports: this.config.lan !== void 0 ? ["lan"] : this.config.forceRelay ? ["relay"] : ["lan", "p2p", "turn", "relay"],
       connectedHostDeviceId: this.connected?.hostDeviceId ?? this.connected?.target.deviceId,
       ...this.connectionProgress === void 0 ? {} : {
@@ -117293,6 +117515,7 @@ var ClientModeRuntime = class {
   }
   async leaveRemote() {
     this.beginSelection();
+    this.uploadTarget = void 0;
     this.sessionTools.invalidate();
     this.remoteLifetime.abort(new ClientModeError("CANCELLED", "The Remote connection was closed."));
     this.remoteLifetime = new AbortController();
@@ -117334,10 +117557,15 @@ var ClientModeRuntime = class {
   activeRemote() {
     return this.connected;
   }
+  uploadSelection() {
+    if (this.closed || !this.connected || this.connected.client !== this.uploadTarget?.client || this.gatewaySwitch.status().mode !== "remote") return void 0;
+    return this.uploadTarget.selection;
+  }
   selectRemoteTarget(remote) {
     this.assertRemoteCompatible(remote);
     const target3 = { deviceId: remote.target.deviceId, name: remote.target.name };
     this.gatewaySwitch.selectRemote(this.remoteTypertGateway(remote), void 0, target3);
+    this.uploadTarget = { client: remote.client, selection: uuidV7() };
     this.recoverable = remote;
   }
   remoteTypertGateway(remote) {
@@ -117352,6 +117580,7 @@ var ClientModeRuntime = class {
     this.recoverable = void 0;
     const target3 = { deviceId: remote.target.deviceId, name: remote.target.name };
     this.gatewaySwitch.selectRemote(virtual, void 0, target3);
+    this.uploadTarget = { client: remote.client, selection: uuidV7() };
   }
   async closeCodexVirtual(invalidatePending = true) {
     if (invalidatePending) this.codexOpenGeneration += 1;
@@ -117380,6 +117609,7 @@ var ClientModeRuntime = class {
     this.recoverable = void 0;
     const target3 = { deviceId: remote.target.deviceId, name: remote.target.name };
     this.gatewaySwitch.selectRemote(virtual, void 0, target3);
+    this.uploadTarget = { client: remote.client, selection: uuidV7() };
   }
   assertRemoteCompatible(remote) {
     const localRemoteGateway = this.gatewaySwitch.supportsCarrier();
@@ -117448,6 +117678,7 @@ var ClientModeRuntime = class {
   }
   handleRemoteClose(remote, error123) {
     if (this.connected !== remote) return;
+    this.uploadTarget = void 0;
     const recover = this.recoverable === remote;
     this.recoverable = void 0;
     this.connected = void 0;
@@ -117632,10 +117863,10 @@ var ControlStatusStream = class {
 
 // src/codex/domain.ts
 import { randomUUID as randomUUID13 } from "node:crypto";
-import { accessSync, constants as constants2, existsSync as existsSync2, readFileSync } from "node:fs";
-import { readdir, realpath, stat as stat3 } from "node:fs/promises";
+import { accessSync, constants as constants3, existsSync as existsSync2, readFileSync } from "node:fs";
+import { readdir, realpath as realpath2, stat as stat4 } from "node:fs/promises";
 import { homedir as homedir3 } from "node:os";
-import { basename as basename3, isAbsolute as isAbsolute3, join as join6, relative, resolve } from "node:path";
+import { basename as basename3, isAbsolute as isAbsolute4, join as join7, relative, resolve } from "node:path";
 
 // src/codex/app-server.ts
 import { spawn as spawn2 } from "node:child_process";
@@ -119179,7 +119410,7 @@ var CodexRemoteDomain = class {
           ...cursor3 === void 0 ? {} : { cursor: cursor3 }
         }));
         for (const project2 of result.data) {
-          const projectRoots = project2.roots.map((root) => root.path).filter((path) => isAbsolute3(path));
+          const projectRoots = project2.roots.map((root) => root.path).filter((path) => isAbsolute4(path));
           if (projectRoots.length === 0) continue;
           projectIds.add(project2.id);
           roots.push(...projectRoots);
@@ -119208,7 +119439,7 @@ var CodexRemoteDomain = class {
       }
     }
     for (const workspace2 of deriveCodexCwdWorkspaces(threads)) {
-      if (isAbsolute3(workspace2.path)) roots.push(workspace2.path);
+      if (isAbsolute4(workspace2.path)) roots.push(workspace2.path);
     }
     return { projectIds, roots };
   }
@@ -119232,22 +119463,22 @@ var CodexRemoteDomain = class {
     return void 0;
   }
   async requireCodexWorkspacePath(path) {
-    if (!isAbsolute3(path)) {
+    if (!isAbsolute4(path)) {
       throw new RpcError("CODEX_PATH_NOT_ALLOWED", "The CodeX working directory is not available as a Workspace.");
     }
     const paths = await this.listCodexWorkspacePaths();
     const lexicalCandidate = resolve(path);
     let candidate;
     try {
-      candidate = await realpath(path);
-      if (!(await stat3(candidate)).isDirectory()) throw new Error("not a directory");
+      candidate = await realpath2(path);
+      if (!(await stat4(candidate)).isDirectory()) throw new Error("not a directory");
     } catch {
       throw new RpcError("CODEX_PATH_NOT_ALLOWED", "The CodeX working directory is not available as a Workspace.");
     }
     for (const root of paths.values()) {
       try {
         if (!containsCodexPath(resolve(root), lexicalCandidate)) continue;
-        const canonicalRoot = await realpath(root);
+        const canonicalRoot = await realpath2(root);
         if (containsCodexPath(canonicalRoot, candidate)) return lexicalCandidate;
       } catch {
       }
@@ -119255,12 +119486,12 @@ var CodexRemoteDomain = class {
     throw new RpcError("CODEX_PATH_NOT_ALLOWED", "The CodeX working directory is not available as a Workspace.");
   }
   async requireNewCodexProjectPath(path) {
-    if (!isAbsolute3(path)) {
+    if (!isAbsolute4(path)) {
       throw new RpcError("CODEX_PATH_NOT_ALLOWED", "The CodeX project directory must be an existing absolute directory.");
     }
     try {
-      const canonical = await realpath(resolve(path));
-      if (!(await stat3(canonical)).isDirectory()) throw new Error("not a directory");
+      const canonical = await realpath2(resolve(path));
+      if (!(await stat4(canonical)).isDirectory()) throw new Error("not a directory");
       return canonical;
     } catch {
       throw new RpcError("CODEX_PATH_NOT_ALLOWED", "The CodeX project directory must be an existing absolute directory.");
@@ -119277,12 +119508,12 @@ var CodexRemoteDomain = class {
       const child = resolve(target3.path, row.name);
       let directory = row.isDirectory();
       if (!directory && row.isSymbolicLink()) {
-        directory = await stat3(child).then((value) => value.isDirectory()).catch(() => false);
+        directory = await stat4(child).then((value) => value.isDirectory()).catch(() => false);
       }
       if (!directory) continue;
       try {
-        const canonicalChild = await realpath(child);
-        if (!(await stat3(canonicalChild)).isDirectory()) continue;
+        const canonicalChild = await realpath2(child);
+        if (!(await stat4(canonicalChild)).isDirectory()) continue;
         if (!containsCodexPath(target3.canonicalRoot, canonicalChild)) continue;
       } catch {
         continue;
@@ -119303,15 +119534,15 @@ var CodexRemoteDomain = class {
     };
   }
   async resolveCodexDirectory(path) {
-    if (!isAbsolute3(path)) {
+    if (!isAbsolute4(path)) {
       throw new RpcError("CODEX_PATH_NOT_ALLOWED", "The CodeX working directory is not available as a Workspace.");
     }
     const authority = await this.readWorkspaceAuthority();
     const lexicalCandidate = resolve(path);
     let canonicalCandidate;
     try {
-      canonicalCandidate = await realpath(path);
-      if (!(await stat3(canonicalCandidate)).isDirectory()) throw new Error("not a directory");
+      canonicalCandidate = await realpath2(path);
+      if (!(await stat4(canonicalCandidate)).isDirectory()) throw new Error("not a directory");
     } catch {
       throw new RpcError("CODEX_PATH_NOT_ALLOWED", "The CodeX working directory is not available as a Workspace.");
     }
@@ -119319,7 +119550,7 @@ var CodexRemoteDomain = class {
       try {
         const lexicalRoot = resolve(root);
         if (!containsCodexPath(lexicalRoot, lexicalCandidate)) continue;
-        const canonicalRoot = await realpath(root);
+        const canonicalRoot = await realpath2(root);
         if (containsCodexPath(canonicalRoot, canonicalCandidate)) {
           return { path: lexicalCandidate, root: lexicalRoot, canonicalRoot };
         }
@@ -119364,17 +119595,17 @@ function codexBinaryCandidates(configured, hostPlatform = process.platform, user
   if (configured !== "codex" || hostPlatform !== "darwin") return [configured];
   const bundledCandidates = [
     "/Applications/ChatGPT.app",
-    join6(userHome, "Applications", "ChatGPT.app")
+    join7(userHome, "Applications", "ChatGPT.app")
   ].flatMap((chatGptApp) => {
-    const codexCli = join6(chatGptApp, "Contents", "Resources", "codex-cli");
+    const codexCli = join7(chatGptApp, "Contents", "Resources", "codex-cli");
     try {
-      const manifest = JSON.parse(readFileSync(join6(codexCli, "codex-package.json"), "utf8"));
+      const manifest = JSON.parse(readFileSync(join7(codexCli, "codex-package.json"), "utf8"));
       if (!isRecord13(manifest) || typeof manifest.entrypoint !== "string" || manifest.entrypoint.length === 0) {
         return [];
       }
-      const candidate = join6(codexCli, manifest.entrypoint);
+      const candidate = join7(codexCli, manifest.entrypoint);
       if (!existsSync2(candidate)) return [];
-      accessSync(candidate, constants2.X_OK);
+      accessSync(candidate, constants3.X_OK);
       return [candidate];
     } catch {
       return [];
@@ -119383,7 +119614,7 @@ function codexBinaryCandidates(configured, hostPlatform = process.platform, user
   return [.../* @__PURE__ */ new Set([
     ...bundledCandidates,
     "/Applications/ChatGPT.app/Contents/Resources/codex",
-    join6(userHome, "Applications", "ChatGPT.app", "Contents", "Resources", "codex"),
+    join7(userHome, "Applications", "ChatGPT.app", "Contents", "Resources", "codex"),
     configured
   ])];
 }
@@ -119456,7 +119687,7 @@ function sanitizeProject(value) {
   if (!isRecord13(value) || typeof value.id !== "string" || typeof value.name !== "string") return void 0;
   const roots = Array.isArray(value.roots) ? value.roots.flatMap((root) => {
     const path = isRecord13(root) && typeof root.path === "string" && root.path.length > 0 ? root.path : void 0;
-    return path === void 0 || !isAbsolute3(path) ? [] : [{ path }];
+    return path === void 0 || !isAbsolute4(path) ? [] : [{ path }];
   }) : [];
   if (roots.length === 0) return void 0;
   return {
@@ -120425,8 +120656,8 @@ var IsolatedAcpClient = class {
 };
 
 // src/workspace-bridge.ts
-import { realpath as realpath2, lstat, readdir as readdir2, open as open5, stat as stat4, watch } from "node:fs/promises";
-import { isAbsolute as isAbsolute5, join as join8, relative as relative2, resolve as resolve2 } from "node:path";
+import { realpath as realpath3, lstat as lstat2, readdir as readdir2, open as open6, stat as stat5, watch } from "node:fs/promises";
+import { isAbsolute as isAbsolute6, join as join9, relative as relative2, resolve as resolve2 } from "node:path";
 
 // src/remote-terminal-controller.ts
 var import_headless = __toESM(require_xterm_headless(), 1);
@@ -120435,9 +120666,9 @@ var import_addon_serialize = __toESM(require_addon_serialize(), 1);
 // src/remote-terminal-provider.ts
 import { spawn as spawn4 } from "node:child_process";
 import { access } from "node:fs/promises";
-import { constants as constants3 } from "node:fs";
+import { constants as constants4 } from "node:fs";
 import { userInfo } from "node:os";
-import { delimiter as delimiter2, isAbsolute as isAbsolute4, join as join7 } from "node:path";
+import { delimiter as delimiter2, isAbsolute as isAbsolute5, join as join8 } from "node:path";
 import { PassThrough } from "node:stream";
 function profile(path) {
   const name3 = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
@@ -120447,10 +120678,10 @@ function profile(path) {
 async function localExecutable(file3, _env, signal) {
   signal?.throwIfAborted();
   const extensions = process.platform === "win32" && !/\.[^\\/]+$/.test(file3) ? (process.env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM").split(";") : [""];
-  const paths = isAbsolute4(file3) ? [file3] : (process.env.PATH ?? "").split(delimiter2).filter(Boolean).map((dir) => join7(dir, file3));
+  const paths = isAbsolute5(file3) ? [file3] : (process.env.PATH ?? "").split(delimiter2).filter(Boolean).map((dir) => join8(dir, file3));
   for (const path of paths) for (const extension of extensions) {
     try {
-      await access(path + extension, process.platform === "win32" ? constants3.F_OK : constants3.X_OK);
+      await access(path + extension, process.platform === "win32" ? constants4.F_OK : constants4.X_OK);
       signal?.throwIfAborted();
       return path + extension;
     } catch (error123) {
@@ -121107,14 +121338,14 @@ var WorkspaceBridge = class {
         const entries = await readdir2(target3, { withFileTypes: true });
         const result = [];
         for (const entry of entries.slice(0, 500)) {
-          const item = join8(target3, entry.name);
-          const info2 = await lstat(item);
+          const item = join9(target3, entry.name);
+          const info2 = await lstat2(item);
           if (info2.isSymbolicLink()) continue;
           result.push({ name: entry.name, type: info2.isDirectory() ? "directory" : info2.isFile() ? "file" : "other", ...info2.isFile() ? { size: info2.size } : {} });
         }
         return { ok: true, value: { path, entries: result, truncated: entries.length > 500 } };
       }
-      const info = await stat4(target3);
+      const info = await stat5(target3);
       const absolutePath = target3;
       const version3 = `${info.mtimeMs}:${info.size}`;
       if (endpoint === "workspaceFiles/stat") {
@@ -121124,7 +121355,7 @@ var WorkspaceBridge = class {
       if (info.size > MAX_READ_BYTES) throw this.scopeError("WORKSPACE_TOO_LARGE", "The requested workspace file is too large.");
       const offset = readOffset(args);
       const limit = readLimit(args);
-      const file3 = await open5(target3, "r");
+      const file3 = await open6(target3, "r");
       let bytes;
       try {
         const buffer2 = Buffer.allocUnsafe(info.size + 1);
@@ -121168,21 +121399,23 @@ var WorkspaceBridge = class {
     const target3 = await this.safePath(root, typeof args.path === "string" ? args.path : ".", true);
     const queue = new AsyncQueue();
     signal.throwIfAborted();
-    const watcher = watch(target3, { recursive: false });
+    const watcher = watch(target3, { recursive: false, signal });
     const abort = () => {
-      watcher.return?.();
       queue.end();
     };
     signal.addEventListener("abort", abort, { once: true });
     void (async () => {
       try {
-        for await (const event of watcher) queue.push({ kind: "change", type: event.eventType, path: event.filename ?? "" });
+        for await (const event of watcher) {
+          queue.push({ kind: "change", type: event.eventType, path: event.filename ?? "" });
+        }
       } catch {
       } finally {
         signal.removeEventListener("abort", abort);
         queue.end();
       }
     })();
+    queue.push({ kind: "ready" });
     return queue;
   }
   scopeError(code, message) {
@@ -121194,8 +121427,8 @@ var WorkspaceBridge = class {
     const cwd2 = await this.resolveCwd(parsed.nativeId, signal);
     if (!cwd2) throw this.scopeError("WORKSPACE_UNAVAILABLE", "The CodeX thread has no available workspace.");
     try {
-      const root = await realpath2(cwd2);
-      const info = await stat4(root);
+      const root = await realpath3(cwd2);
+      const info = await stat5(root);
       if (!info.isDirectory()) throw new Error();
       return root;
     } catch {
@@ -121203,15 +121436,15 @@ var WorkspaceBridge = class {
     }
   }
   async safePath(root, path, directory) {
-    const candidate = isAbsolute5(path) ? resolve2(path) : resolve2(root, path);
+    const candidate = isAbsolute6(path) ? resolve2(path) : resolve2(root, path);
     const rel = relative2(root, candidate);
-    if (rel.startsWith("..") || isAbsolute5(rel)) throw this.scopeError("WORKSPACE_PATH_DENIED", "The requested workspace path is outside the CodeX workspace.");
+    if (rel.startsWith("..") || isAbsolute6(rel)) throw this.scopeError("WORKSPACE_PATH_DENIED", "The requested workspace path is outside the CodeX workspace.");
     try {
-      const info = await lstat(candidate);
+      const info = await lstat2(candidate);
       if (info.isSymbolicLink()) throw new Error();
-      const canonical = await realpath2(candidate);
+      const canonical = await realpath3(candidate);
       const canonicalRel = relative2(root, canonical);
-      if (canonicalRel.startsWith("..") || isAbsolute5(canonicalRel)) throw new Error();
+      if (canonicalRel.startsWith("..") || isAbsolute6(canonicalRel)) throw new Error();
       if (directory && !info.isDirectory()) throw new Error();
       return canonical;
     } catch {
@@ -121373,9 +121606,9 @@ var AcpWorkspaceTools = class {
 
 // src/acp/gateway.ts
 import { randomUUID as randomUUID15 } from "node:crypto";
-import { readdir as readdir3, realpath as realpath5, stat as stat5 } from "node:fs/promises";
+import { readdir as readdir3, realpath as realpath6, stat as stat6 } from "node:fs/promises";
 import { homedir as homedir6 } from "node:os";
-import { basename as basename5, isAbsolute as isAbsolute7, join as join12, relative as relative4, resolve as resolve4 } from "node:path";
+import { basename as basename5, isAbsolute as isAbsolute8, join as join13, relative as relative4, resolve as resolve4 } from "node:path";
 
 // src/acp/adapters/claude-process.ts
 import { Buffer as Buffer5 } from "node:buffer";
@@ -121685,14 +121918,14 @@ function agySelectionArgs(catalog, modelId, effort) {
 }
 
 // src/acp/adapters/antigravity/image-store.ts
-import { promises as fs, realpathSync as realpathSync2, constants as constants4 } from "node:fs";
+import { promises as fs, realpathSync as realpathSync2, constants as constants5 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join as join9, basename as basename4 } from "node:path";
+import { join as join10, basename as basename4 } from "node:path";
 import { createHash as createHash5, randomUUID as randomUUID14 } from "node:crypto";
 var EXTENSIONS = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif" };
 var IMAGE_NAME = /^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
 var TTL = 24 * 60 * 60 * 1e3;
-var AGY_IMAGE_ROOT = join9(realpathSync2(tmpdir()), `dsh-remote-agy-images-${process.getuid?.() ?? "user"}`);
+var AGY_IMAGE_ROOT = join10(realpathSync2(tmpdir()), `dsh-remote-agy-images-${process.getuid?.() ?? "user"}`);
 var stagingChain = Promise.resolve();
 var sessionFolder = (sessionId) => createHash5("sha256").update(sessionId).digest("hex");
 async function privateDirectory(path) {
@@ -121714,12 +121947,12 @@ async function stageImages(sessionId, images, root) {
   let total = 0;
   for (const entry of await fs.readdir(root)) {
     if (!/^[0-9a-f]{64}$/.test(entry)) continue;
-    const dir = join9(root, entry);
+    const dir = join10(root, entry);
     const info = await fs.lstat(dir);
     if (!info.isDirectory() || info.isSymbolicLink()) continue;
     for (const name3 of await fs.readdir(dir)) {
       if (!IMAGE_NAME.test(name3)) continue;
-      const path = join9(dir, name3);
+      const path = join10(dir, name3);
       const file3 = await fs.lstat(path);
       if (!file3.isFile() || file3.isSymbolicLink()) continue;
       if (Date.now() - file3.mtimeMs > TTL) await fs.unlink(path);
@@ -121728,12 +121961,12 @@ async function stageImages(sessionId, images, root) {
   }
   const parsed = images.map(parseAcpImage);
   if (total + parsed.reduce((sum, image) => sum + imageByteLength(image.data), 0) > 512 * 1024 * 1024) throw new Error("AGY temporary image cache is full.");
-  const directory = join9(root, sessionFolder(sessionId));
+  const directory = join10(root, sessionFolder(sessionId));
   await privateDirectory(directory);
   const paths = [];
   try {
     for (const image of parsed) {
-      const path = join9(directory, `${randomUUID14()}.${EXTENSIONS[image.mimeType]}`);
+      const path = join10(directory, `${randomUUID14()}.${EXTENSIONS[image.mimeType]}`);
       await fs.writeFile(path, Buffer.from(image.data, "base64"), { flag: "wx", mode: 384 });
       paths.push(path);
     }
@@ -121765,13 +121998,13 @@ function agyImageReferences(text) {
 }
 async function readAgyImage(sessionId, path, root = AGY_IMAGE_ROOT) {
   const name3 = basename4(path);
-  if (!IMAGE_NAME.test(name3) || path !== join9(root, sessionFolder(sessionId), name3)) return void 0;
+  if (!IMAGE_NAME.test(name3) || path !== join10(root, sessionFolder(sessionId), name3)) return void 0;
   try {
     await privateDirectory(root);
-    await privateDirectory(join9(root, sessionFolder(sessionId)));
+    await privateDirectory(join10(root, sessionFolder(sessionId)));
     const info = await fs.lstat(path);
     if (!info.isFile() || info.isSymbolicLink() || info.size > 8 * 1024 * 1024 || Date.now() - info.mtimeMs > TTL) return void 0;
-    const file3 = await fs.open(path, constants4.O_RDONLY | (constants4.O_NOFOLLOW ?? 0));
+    const file3 = await fs.open(path, constants5.O_RDONLY | (constants5.O_NOFOLLOW ?? 0));
     try {
       const current = await file3.stat();
       if (current.ino !== info.ino || current.dev !== info.dev || current.size !== info.size) return void 0;
@@ -121793,17 +122026,17 @@ import { existsSync as existsSync3 } from "node:fs";
 
 // src/acp/adapters/antigravity/transcript-watcher.ts
 import { promises as fs2 } from "node:fs";
-import { join as join10 } from "node:path";
+import { join as join11 } from "node:path";
 import { EventEmitter as EventEmitter2 } from "node:events";
 import { homedir as homedir4 } from "node:os";
 var TranscriptWatcher = class extends EventEmitter2 {
-  constructor(conversationId, baseDir = join10(homedir4(), ".gemini/antigravity-cli/brain")) {
+  constructor(conversationId, baseDir = join11(homedir4(), ".gemini/antigravity-cli/brain")) {
     super();
     this.conversationId = conversationId;
     this.baseDir = baseDir;
-    const brainDir = join10(this.baseDir, conversationId, ".system_generated/logs");
-    this.transcriptPath = join10(brainDir, "transcript.jsonl");
-    this.transcriptFullPath = join10(brainDir, "transcript_full.jsonl");
+    const brainDir = join11(this.baseDir, conversationId, ".system_generated/logs");
+    this.transcriptPath = join11(brainDir, "transcript.jsonl");
+    this.transcriptFullPath = join11(brainDir, "transcript_full.jsonl");
   }
   offset = 0;
   lineRemainder = "";
@@ -122526,12 +122759,12 @@ function withoutSelectionArgs(args) {
 // src/acp/adapters/opencode-process.ts
 import { spawn as spawn6 } from "node:child_process";
 import { Buffer as Buffer7 } from "node:buffer";
-import { realpath as realpath4 } from "node:fs/promises";
+import { realpath as realpath5 } from "node:fs/promises";
 
 // src/acp/adapters/opencode-native-api.ts
 import { randomBytes as randomBytes11 } from "node:crypto";
 import { createServer as createServer3 } from "node:net";
-import { realpath as realpath3 } from "node:fs/promises";
+import { realpath as realpath4 } from "node:fs/promises";
 import { execFile as execFile2 } from "node:child_process";
 import { promisify as promisify2, stripVTControlCharacters } from "node:util";
 var MAX_RESPONSE_BYTES = 64 * 1024;
@@ -122610,7 +122843,7 @@ var OpencodeNativeApi = class {
         await reader.cancel().catch(() => void 0);
       }
       const result = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-      if (!result || result.id !== sessionId || typeof result.directory !== "string" || !result.time || typeof result.time !== "object" || await realpath3(result.directory) !== cwd2) throw unavailable();
+      if (!result || result.id !== sessionId || typeof result.directory !== "string" || !result.time || typeof result.time !== "object" || await realpath4(result.directory) !== cwd2) throw unavailable();
       return result;
     } catch {
       throw unavailable();
@@ -122923,7 +123156,7 @@ var OpencodeAcpClient = class _OpencodeAcpClient {
           if (index >= items.length) return;
           const item = items[index];
           if (!isRecord16(item) || typeof item.sessionId !== "string" || typeof item.cwd !== "string") continue;
-          const cwd2 = await realpath4(item.cwd).catch(() => void 0);
+          const cwd2 = await realpath5(item.cwd).catch(() => void 0);
           if (!cwd2) continue;
           const archived = await nativeApi.isArchived(item.sessionId, cwd2);
           if (archived) this.archivedSessions.add(item.sessionId);
@@ -123297,7 +123530,7 @@ function isSessionMutation(method) {
 
 // src/acp/adapters/antigravity/transcript-loader.ts
 import { promises as fs3 } from "node:fs";
-import { isAbsolute as isAbsolute6, join as join11, relative as relative3, resolve as resolve3, sep } from "node:path";
+import { isAbsolute as isAbsolute7, join as join12, relative as relative3, resolve as resolve3, sep } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 import { homedir as homedir5 } from "node:os";
 import { createRequire as createRequire2 } from "node:module";
@@ -123311,7 +123544,7 @@ function cleanUserPrompt(raw) {
   }
   return raw.trim();
 }
-async function loadTranscriptEvents(conversationId, sessionId, baseDir = join11(homedir5(), ".gemini/antigravity-cli/brain")) {
+async function loadTranscriptEvents(conversationId, sessionId, baseDir = join12(homedir5(), ".gemini/antigravity-cli/brain")) {
   let content = "";
   try {
     const filePath = await transcriptPath(baseDir, conversationId);
@@ -123444,7 +123677,7 @@ async function querySqliteJson(dbPath, sql, params = []) {
     return [];
   }
 }
-async function discoverAntigravityWorkspaces(dbPath = join11(homedir5(), ".gemini/antigravity-cli/conversation_summaries.db"), baseDir = join11(homedir5(), ".gemini/antigravity-cli/brain")) {
+async function discoverAntigravityWorkspaces(dbPath = join12(homedir5(), ".gemini/antigravity-cli/conversation_summaries.db"), baseDir = join12(homedir5(), ".gemini/antigravity-cli/brain")) {
   try {
     await fs3.stat(dbPath);
   } catch {
@@ -123464,7 +123697,7 @@ async function discoverAntigravityWorkspaces(dbPath = join11(homedir5(), ".gemin
             try {
               const p = fileURLToPath2(u);
               const imageRelative = relative3(AGY_IMAGE_ROOT, p);
-              const imageCache = imageRelative === "" || !isAbsolute6(imageRelative) && imageRelative !== ".." && !imageRelative.startsWith(`..${sep}`);
+              const imageCache = imageRelative === "" || !isAbsolute7(imageRelative) && imageRelative !== ".." && !imageRelative.startsWith(`..${sep}`);
               if (!imageCache) paths.add(p);
             } catch {
             }
@@ -123507,7 +123740,7 @@ async function readTranscriptSummary(baseDir, conversationId) {
     return void 0;
   }
 }
-async function discoverAntigravitySessions(workspacePath, limit = 30, baseDir = join11(homedir5(), ".gemini/antigravity-cli/brain"), dbPath = join11(homedir5(), ".gemini/antigravity-cli/conversation_summaries.db")) {
+async function discoverAntigravitySessions(workspacePath, limit = 30, baseDir = join12(homedir5(), ".gemini/antigravity-cli/brain"), dbPath = join12(homedir5(), ".gemini/antigravity-cli/conversation_summaries.db")) {
   const requestedWorkspace = workspacePath.trim() === "" ? void 0 : resolve3(workspacePath);
   try {
     await fs3.stat(dbPath);
@@ -123596,7 +123829,7 @@ async function transcriptPath(baseDir, conversationId) {
   if (!/^[a-zA-Z0-9_-]{1,256}$/.test(conversationId)) return void 0;
   try {
     const root = await fs3.realpath(baseDir);
-    const expected = join11(root, conversationId, ".system_generated", "logs", "transcript.jsonl");
+    const expected = join12(root, conversationId, ".system_generated", "logs", "transcript.jsonl");
     return await fs3.realpath(expected) === expected ? expected : void 0;
   } catch {
     return void 0;
@@ -124199,7 +124432,7 @@ var AcpRemoteGateway = class {
         if (cwd3) defaultCandidates.add(cwd3);
         for (const candidate of ["/var/lib/dsh/workspace/ds-harness-remote", "/srv/dsh-workspace", "/var/lib/dsh/local"]) {
           try {
-            const s2 = await stat5(candidate);
+            const s2 = await stat6(candidate);
             if (s2.isDirectory()) defaultCandidates.add(candidate);
           } catch {
           }
@@ -124211,7 +124444,7 @@ var AcpRemoteGateway = class {
       if (cwd2) candidates.add(cwd2);
       for (const candidate of ["/var/lib/dsh/workspace/ds-harness-remote", "/var/lib/dsh/local"]) {
         try {
-          const s2 = await stat5(candidate);
+          const s2 = await stat6(candidate);
           if (s2.isDirectory()) candidates.add(candidate);
         } catch {
         }
@@ -125069,12 +125302,12 @@ var AcpRemoteGateway = class {
     return canonical;
   }
   async requireExistingDirectory(path) {
-    if (!isAbsolute7(path)) {
+    if (!isAbsolute8(path)) {
       throw new RpcError("CURSOR_PATH_NOT_ALLOWED", "The Cursor working directory must be an absolute path.");
     }
     try {
-      const canonical = await realpath5(path);
-      const info = await stat5(canonical);
+      const canonical = await realpath6(path);
+      const info = await stat6(canonical);
       if (!info.isDirectory()) {
         throw new RpcError("CURSOR_PATH_NOT_ALLOWED", "The Cursor working directory must be an existing directory.");
       }
@@ -125086,8 +125319,8 @@ var AcpRemoteGateway = class {
   }
   async listDirectory(path) {
     const home = homedir6();
-    const target3 = path.trim() === "~" || path.trim() === "" ? home : path.startsWith("~/") ? join12(home, path.slice(2)) : path;
-    const canonical = await this.requireExistingDirectory(isAbsolute7(target3) ? target3 : resolve4(target3));
+    const target3 = path.trim() === "~" || path.trim() === "" ? home : path.startsWith("~/") ? join13(home, path.slice(2)) : path;
+    const canonical = await this.requireExistingDirectory(isAbsolute8(target3) ? target3 : resolve4(target3));
     const names = await readdir3(canonical);
     const entries = [];
     let truncated = false;
@@ -125096,9 +125329,9 @@ var AcpRemoteGateway = class {
         truncated = true;
         break;
       }
-      const child = join12(canonical, name3);
+      const child = join13(canonical, name3);
       try {
-        const info = await stat5(child);
+        const info = await stat6(child);
         if (!info.isDirectory()) continue;
         entries.push({ name: name3, path: child, hidden: name3.startsWith(".") });
       } catch {
@@ -125205,21 +125438,21 @@ function cursorBinaryCandidates(configured) {
   const userHome = homedir6();
   if (configured === "agy" || configured === "antigravity") {
     return [
-      join12(userHome, ".local", "bin", "agy"),
+      join13(userHome, ".local", "bin", "agy"),
       "agy"
     ];
   }
   if (configured === "agent" || configured === "cursor") {
     return [
-      join12(userHome, ".local", "bin", "agent"),
+      join13(userHome, ".local", "bin", "agent"),
       "agent"
     ];
   }
   if (configured === "opencode") {
     return [
       // Official installer location (curl -fsSL https://opencode.ai/install | bash).
-      join12(userHome, ".opencode", "bin", "opencode"),
-      join12(userHome, ".local", "bin", "opencode"),
+      join13(userHome, ".opencode", "bin", "opencode"),
+      join13(userHome, ".local", "bin", "opencode"),
       "opencode"
     ];
   }
@@ -126269,203 +126502,6 @@ function normalizedIp(address2) {
   return `${high >>> 8}.${high & 255}.${low >>> 8}.${low & 255}`;
 }
 
-// src/workspace-upload.ts
-import { randomUUID as randomUUID16 } from "node:crypto";
-import { constants as constants5 } from "node:fs";
-import { link, lstat as lstat2, open as open6, realpath as realpath6, stat as stat6, unlink } from "node:fs/promises";
-import { extname, isAbsolute as isAbsolute8, join as join13 } from "node:path";
-var WORKSPACE_UPLOAD_BYTES = 20 * 1024 * 1024;
-var WORKSPACE_UPLOAD_CHUNK = 64 * 1024;
-var scope2 = external_exports2.object({ sessionId: external_exports2.string().min(1).max(512), uploadId: external_exports2.string().uuid() }).strict();
-var openParams = scope2.extend({ name: external_exports2.string().min(1), totalBytes: external_exports2.number().int().min(0).max(workspaceUploadMaxBytes("LAN")) }).strict();
-var chunkParams = scope2.extend({ offset: external_exports2.number().int().min(0), data: external_exports2.string().min(1).max(Math.ceil(WORKSPACE_UPLOAD_CHUNK / 3) * 4) }).strict();
-var WorkspaceUploadHost = class {
-  constructor(resolveRoot, ttlMs = 12e4, transportMode = () => void 0) {
-    this.resolveRoot = resolveRoot;
-    this.ttlMs = ttlMs;
-    this.transportMode = transportMode;
-    this.timer = setInterval(() => {
-      void this.serialize(() => this.expire()).catch(() => void 0);
-    }, Math.min(ttlMs, 3e4));
-    this.timer.unref();
-  }
-  uploads = /* @__PURE__ */ new Map();
-  completed = /* @__PURE__ */ new Map();
-  queue = Promise.resolve();
-  lifetime = new AbortController();
-  timer;
-  closed = false;
-  call(method, input5) {
-    return this.serialize(async () => {
-      if (this.closed) throw failure5("UPLOAD_CLOSED");
-      await this.expire();
-      try {
-        switch (method) {
-          case "workspace.upload.open":
-            return await this.begin(input5);
-          case "workspace.upload.chunk":
-            return await this.append(input5);
-          case "workspace.upload.commit":
-            return await this.commit(input5);
-          case "workspace.upload.abort": {
-            const p = scope2.parse(input5);
-            const upload = this.uploads.get(p.uploadId);
-            if (upload && upload.sessionId !== p.sessionId) throw failure5("UPLOAD_NOT_FOUND");
-            if (upload) await this.discard(p.uploadId, upload);
-            return { aborted: true };
-          }
-          default:
-            throw failure5("METHOD_NOT_FOUND");
-        }
-      } catch (error123) {
-        const p = scope2.safeParse(input5 && typeof input5 === "object" ? { sessionId: input5.sessionId, uploadId: input5.uploadId } : input5);
-        const upload = p.success ? this.uploads.get(p.data.uploadId) : void 0;
-        if (p.success && upload?.sessionId === p.data.sessionId) await this.discard(p.data.uploadId, upload);
-        if (error123 instanceof external_exports2.ZodError || error123 instanceof RpcError) throw error123;
-        throw failure5("UPLOAD_FAILED");
-      }
-    });
-  }
-  closeAll() {
-    this.closed = true;
-    this.lifetime.abort();
-    clearInterval(this.timer);
-    return this.serialize(async () => {
-      await Promise.all([...this.uploads].map(([id6, upload]) => this.discard(id6, upload)));
-      this.completed.clear();
-    });
-  }
-  serialize(operation) {
-    const next = this.queue.then(operation);
-    this.queue = next.catch(() => void 0);
-    return next;
-  }
-  async begin(input5) {
-    const p = openParams.parse(input5);
-    if (p.totalBytes > workspaceUploadMaxBytes(this.transportMode())) throw failure5("UPLOAD_LIMIT");
-    if (!validName(p.name)) throw failure5("UPLOAD_INVALID_NAME");
-    if (this.uploads.has(p.uploadId) || this.completed.has(p.uploadId)) throw failure5("UPLOAD_ID_IN_USE");
-    if (this.uploads.size >= 2) throw failure5("UPLOAD_LIMIT");
-    const sourceRoot = await this.sessionRoot(p.sessionId);
-    this.assertLive();
-    if (!sourceRoot || !isAbsolute8(sourceRoot)) throw failure5("UPLOAD_WORKSPACE_UNAVAILABLE");
-    const root = await realpath6(sourceRoot);
-    const directory = await stat6(root);
-    if (!directory.isDirectory()) throw failure5("UPLOAD_WORKSPACE_UNAVAILABLE");
-    const temp = join13(root, `.dsh-upload-${randomUUID16()}.part`);
-    const handle = await open6(temp, constants5.O_CREAT | constants5.O_EXCL | constants5.O_RDWR | (constants5.O_NOFOLLOW ?? 0), 384);
-    const upload = { ...p, received: 0, touched: Date.now(), root, sourceRoot, dev: directory.dev, ino: directory.ino, temp, handle };
-    this.uploads.set(p.uploadId, upload);
-    await this.validateRoot(upload);
-    return { uploadId: p.uploadId, chunkBytes: WORKSPACE_UPLOAD_CHUNK };
-  }
-  async append(input5) {
-    const p = chunkParams.parse(input5);
-    const upload = this.requireUpload(p);
-    const data2 = Buffer.from(p.data, "base64");
-    if (!data2.length || data2.length > WORKSPACE_UPLOAD_CHUNK || data2.toString("base64") !== p.data || p.offset !== upload.received || upload.received + data2.length > upload.totalBytes) throw failure5("UPLOAD_INVALID_CHUNK");
-    await this.validateRoot(upload);
-    let written = 0;
-    while (written < data2.length) {
-      const result = await upload.handle.write(data2, written, data2.length - written, upload.received + written);
-      if (!result.bytesWritten) throw failure5("UPLOAD_FAILED");
-      written += result.bytesWritten;
-    }
-    this.assertLive();
-    upload.received += data2.length;
-    upload.touched = Date.now();
-    return { uploadId: p.uploadId, receivedBytes: upload.received };
-  }
-  async commit(input5) {
-    const p = scope2.parse(input5);
-    const prior = this.completed.get(p.uploadId);
-    if (prior) {
-      if (prior.sessionId !== p.sessionId) throw failure5("UPLOAD_NOT_FOUND");
-      return prior.result;
-    }
-    const upload = this.requireUpload(p);
-    if (upload.received !== upload.totalBytes) throw failure5("UPLOAD_INCOMPLETE");
-    await this.validateRoot(upload);
-    await upload.handle.sync();
-    const original = await upload.handle.stat();
-    const temp = await lstat2(upload.temp);
-    if (!temp.isFile() || temp.dev !== original.dev || temp.ino !== original.ino || temp.size !== upload.totalBytes) throw failure5("UPLOAD_WORKSPACE_CHANGED");
-    const extension = extname(upload.name);
-    const stem = upload.name.slice(0, upload.name.length - extension.length);
-    for (let suffix = 0; suffix < 1e4; suffix++) {
-      await this.validateRoot(upload);
-      const name3 = suffix === 0 ? upload.name : `${stem} (${suffix})${extension}`;
-      try {
-        await link(upload.temp, join13(upload.root, name3));
-      } catch (error123) {
-        if (error123.code === "EEXIST") continue;
-        throw error123;
-      }
-      const result = { name: name3, path: `./${name3}`, bytes: upload.totalBytes };
-      this.completed.set(p.uploadId, { sessionId: p.sessionId, result, touched: Date.now() });
-      if (this.completed.size > 64) this.completed.delete(this.completed.keys().next().value);
-      await this.discard(p.uploadId, upload);
-      return result;
-    }
-    throw failure5("UPLOAD_NAME_CONFLICT");
-  }
-  requireUpload(p) {
-    const upload = this.uploads.get(p.uploadId);
-    if (!upload || upload.sessionId !== p.sessionId) throw failure5("UPLOAD_NOT_FOUND");
-    return upload;
-  }
-  assertLive() {
-    if (this.closed) throw failure5("UPLOAD_CLOSED");
-  }
-  async sessionRoot(sessionId) {
-    const signal = AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(15e3)]);
-    let onAbort;
-    try {
-      signal.throwIfAborted();
-      return await Promise.race([
-        this.resolveRoot(sessionId, signal),
-        new Promise((_, reject) => {
-          onAbort = () => reject(failure5(this.closed ? "UPLOAD_CLOSED" : "UPLOAD_TIMEOUT"));
-          signal.addEventListener("abort", onAbort, { once: true });
-          if (signal.aborted) onAbort();
-        })
-      ]);
-    } finally {
-      if (onAbort) signal.removeEventListener("abort", onAbort);
-    }
-  }
-  async validateRoot(upload) {
-    if (upload.totalBytes > workspaceUploadMaxBytes(this.transportMode())) throw failure5("UPLOAD_LIMIT");
-    const current = await this.sessionRoot(upload.sessionId);
-    this.assertLive();
-    if (current !== upload.sourceRoot || await realpath6(current) !== upload.root || await realpath6(upload.root) !== upload.root) throw failure5("UPLOAD_WORKSPACE_CHANGED");
-    const directory = await stat6(upload.root);
-    if (!directory.isDirectory() || directory.dev !== upload.dev || directory.ino !== upload.ino) throw failure5("UPLOAD_WORKSPACE_CHANGED");
-  }
-  async discard(id6, upload) {
-    this.uploads.delete(id6);
-    const original = await upload.handle.stat().catch(() => void 0);
-    await upload.handle.close().catch(() => void 0);
-    try {
-      const root = await lstat2(upload.root);
-      const temp = await lstat2(upload.temp);
-      if (original && root.isDirectory() && root.dev === upload.dev && root.ino === upload.ino && temp.isFile() && temp.dev === original.dev && temp.ino === original.ino) await unlink(upload.temp);
-    } catch {
-    }
-  }
-  async expire() {
-    const cutoff = Date.now() - this.ttlMs;
-    await Promise.all([...this.uploads].filter(([, u]) => u.touched <= cutoff).map(([id6, u]) => this.discard(id6, u)));
-    for (const [id6, entry] of this.completed) if (entry.touched <= cutoff) this.completed.delete(id6);
-  }
-};
-function failure5(code) {
-  return new RpcError(code, "The workspace upload could not be completed.");
-}
-function validName(name3) {
-  return Buffer.byteLength(name3, "utf8") <= 220 && name3 !== "." && name3 !== ".." && !/[/\\\x00-\x1f\x7f<>:"|?*]/u.test(name3) && !/[. ]$/u.test(name3) && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/iu.test(name3) && !name3.startsWith(".dsh-upload-");
-}
-
 // src/workspace-upload-authority.ts
 function workspaceUploadRootResolver(gateway, supportsHarnessSessions, codex, acp) {
   return async (sessionId, signal) => {
@@ -126480,7 +126516,9 @@ function workspaceUploadRootResolver(gateway, supportsHarnessSessions, codex, ac
     const result = await gateway.dispatch("session/list", { args: { _request: {} } }, signal);
     signal.throwIfAborted();
     const value = result.ok ? result.value : void 0;
-    return value?.items?.find((item) => item.sessionId === sessionId)?.cwd;
+    const row = value?.items?.find((item) => item.sessionId === sessionId);
+    const cwd2 = row?.projections?.values?.workingDirectory ?? row?.cwd;
+    return typeof cwd2 === "string" ? cwd2 : void 0;
   };
 }
 function unavailable2() {
@@ -128000,7 +128038,7 @@ function closeCode(code) {
 }
 
 // src/harness-remote-bridge.ts
-import { randomUUID as randomUUID17 } from "node:crypto";
+import { randomUUID as randomUUID16 } from "node:crypto";
 
 // src/remote-directory-browser.ts
 import { mkdir as mkdir4, readdir as readdir4, stat as stat7 } from "node:fs/promises";
@@ -128496,7 +128534,7 @@ var HarnessRemoteBridge = class {
     const bytes = new TextEncoder().encode(JSON.stringify(frame));
     if (bytes.byteLength > MAX_HARNESS_API_TRANSFER_BYTES) throw new Error("Harness Remote stream item exceeds the bounded transfer limit");
     if (this.outgoingTransfers.size >= MAX_ACTIVE_TRANSFERS3) throw new Error("Too many Harness Remote response transfers are active");
-    const transferId = randomUUID17();
+    const transferId = randomUUID16();
     const totalChunks = Math.ceil(bytes.byteLength / HARNESS_API_TRANSFER_CHUNK_BYTES);
     let finish;
     const completed = new Promise((resolve6, reject) => {
@@ -128652,6 +128690,7 @@ var SESSION_PROJECTION_WHITELIST = /* @__PURE__ */ new Set([
   "userQuestions",
   "agentPreset",
   "sessionListMetadata",
+  "workingDirectory",
   "title",
   "sessionTitle",
   "conversationTitle",

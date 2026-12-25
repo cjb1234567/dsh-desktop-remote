@@ -735,6 +735,7 @@ const SESSION_PROJECTION_WHITELIST = new Set([
   'userQuestions',
   'agentPreset',
   'sessionListMetadata',
+  'workingDirectory',
   'title',
   'sessionTitle',
   'conversationTitle',

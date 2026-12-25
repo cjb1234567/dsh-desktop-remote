@@ -11,6 +11,14 @@ export const WORKSPACE_UPLOAD_CHUNK = 64 * 1024
 const scope = z.object({ sessionId: z.string().min(1).max(512), uploadId: z.string().uuid() }).strict()
 const openParams = scope.extend({ name: z.string().min(1), totalBytes: z.number().int().min(0).max(workspaceUploadMaxBytes("LAN")) }).strict()
 const chunkParams = scope.extend({ offset: z.number().int().min(0), data: z.string().min(1).max(Math.ceil(WORKSPACE_UPLOAD_CHUNK / 3) * 4) }).strict()
+
+/** The authenticated local UI may forward only these exact transfer messages. */
+export const uploadRequests = {
+  'workspace.upload.open': openParams,
+  'workspace.upload.chunk': chunkParams,
+  'workspace.upload.commit': scope,
+  'workspace.upload.abort': scope,
+} as const
 type Result = { name: string; path: string; bytes: number }
 type Upload = {
   sessionId: string; name: string; totalBytes: number; received: number; touched: number

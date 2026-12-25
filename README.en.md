@@ -2,13 +2,17 @@
 
 [中文](<README.zh.md>) · [日本語](<README.ja.md>) · [Documentation](<docs/README.md>)
 
-**Open a remote computer's complete native DeepSeek Harness UI and working environment from your own Harness installation.**
+**Close your laptop. DSH keeps working on your office computer.**
 
-DSH Desktop Remote (`dsh-desktop-remote`) connects two computers over a trusted LAN using the official Typert Remote carrier. Select a Host and workspace, then continue working in the native DSH interface. Workspaces, sessions, tools, model configuration and execution stay on the Host.
+Keep DeepSeek Harness (DSH) running on an office computer that stays awake, and it's ready 24/7. At home or on the road, connect your laptop over a trusted LAN or VPN and pick up the same DSH session.
+
+Before heading out, ask DSH to add pagination tests for the orders API, run the regression suite and write a report. Once the run starts, close your laptop. Your office computer (the Host) runs the tests. Reconnect later to read the report in the same session. If a step needs approval or more information, DSH waits for you.
+
+[Install the plugin](<#install>) · [Connect two computers](<#connect-two-computers>)
 
 ## Why this plugin exists
 
-I wanted to keep working on DSH from another computer, so I tried a few remote plugins. Some had all the features, but the connection kept dropping and any network change meant starting over. Others connected fine, until I wanted the terminal or had to approve a tool call. I think the trouble is that they try to own the network as well — relay, accounts, hole punching — so when the network shifts, nothing works. This plugin only does the connection: it listens on a port and dials an IP that already works, and getting the two machines to reach each other is left to the VPN or tunnel you already use.
+I wanted to switch computers without rebuilding my development environment or losing the conversation. DSH Desktop Remote uses the official Typert Remote carrier to open the Host's workspace in the native DSH interface on my laptop. Project files, model settings and tools stay on the Host. I can still preview files, open a terminal and approve tool calls from my laptop.
 
 ## IP + port, without intermediaries
 

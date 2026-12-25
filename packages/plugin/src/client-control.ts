@@ -19,6 +19,7 @@ import { LoopbackPreview } from './loopback-preview.js'
 import { isAllowedPluginRoute } from './plugin-route-bridge.js'
 import type { OAuthProvider } from './server-api.js'
 import { ClientServerApi } from './server-api.js'
+import { uploadRequests } from './workspace-upload.js'
 
 /** Collaborates with one ClientModeRuntime; never creates a second session or connection state. */
 export interface ClientControlContext {
@@ -30,6 +31,7 @@ export interface ClientControlContext {
   readonly startClientOAuthQrLogin: (provider: OAuthProvider) => Promise<unknown>
   readonly pollClientOAuthQrLogin: (qrId: string) => Promise<unknown>
   readonly activeRemote: () => ConnectedRemote | undefined
+  readonly uploadSelection: () => string | undefined
   preview: LoopbackPreview | undefined
   readonly listRemoteDirectory: (targetDeviceId: string, path?: string, signal?: AbortSignal) => Promise<RemoteDirectoryListing>
   readonly listRemoteWorkspaces: (targetDeviceId: string, signal?: AbortSignal) => Promise<RemoteWorkspaceView[]>
@@ -60,6 +62,20 @@ export class ClientControl {
   async handleControl(endpoint: string, payload: unknown, signal: AbortSignal): Promise<ControlResult<unknown>> {
     try {
       if (endpoint === 'status') return ok(await this.context.detailedStatus())
+      if (Object.hasOwn(uploadRequests, endpoint)) {
+        const { selection, params } = record(payload)
+        const remote = this.context.activeRemote()
+        const current = () => remote !== undefined && remote === this.context.activeRemote()
+          && typeof selection === 'string' && this.context.uploadSelection() === selection
+        if (!remote || !current()) throw new ClientModeError('REMOTE_NOT_CONNECTED', 'Remote workspace selection changed.')
+        if (!remote.features.workspaceUpload) throw new ClientModeError('FEATURE_NOT_SUPPORTED', 'Workspace upload unavailable.')
+        const method = endpoint as keyof typeof uploadRequests
+        const request = uploadRequests[method].safeParse(params)
+        if (!request.success) throw new ClientModeError('INVALID_MESSAGE', 'Invalid upload request.')
+        const result = await remote.client.rpc(method, request.data, signal)
+        if (!current()) throw new ClientModeError('REMOTE_NOT_CONNECTED', 'Remote workspace selection changed.')
+        return ok(result)
+      }
       if (endpoint === 'client.authorization.status') {
         return ok({ hasCredentials: this.context.lan === true || await this.context.server.hasStoredAuthorization(), ...(this.context.lan ? { mode: 'lan' } : {}) })
       }

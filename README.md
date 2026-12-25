@@ -28,7 +28,7 @@ Earlier plugin names are not aliases: remove any earlier installation through it
 
 ## Release channels
 
-`0.3.3` is the current stable **`latest`** release. The **`beta`** tag carries prerelease builds for testing. Keep the same plugin version on both computers. `0.2.x` plugins are not interoperable with `0.3.x` releases.
+`0.3.4` is the current stable **`latest`** release. The **`beta`** tag carries prerelease builds for testing. Keep the same plugin version on both computers. `0.2.x` plugins are not interoperable with `0.3.x` releases.
 
 ## Features
 
@@ -120,6 +120,8 @@ Read the [plugin guide](<packages/plugin/README.md>), [encryption documentation]
 
 ## Acknowledgments and license
 
-Thanks to [liguobao/ds-harness-remote](<https://github.com/liguobao/ds-harness-remote>) for the original project. Original author **liguobao** and **DSH Remote contributors** retain their attribution. Licensed under [MIT](<packages/plugin/LICENSE>).
+Starting with 0.3.4, this fork's own contributions are source-available under [MIT + No Capture (MITNC-1.1)](LICENSE). Commercial use and resale are permitted subject to the license, including its Excluded Party rules. Earlier releases retain their original licenses.
+
+Thanks to **liguobao** and **DSH Remote contributors** for [ds-harness-remote](https://github.com/liguobao/ds-harness-remote). Upstream code remains under [MIT](UPSTREAM-MIT.txt). Third-party components retain their own licenses.
 
 DSH Desktop Remote is not an official DeepSeek product. DeepSeek and related names and marks belong to their respective owners.

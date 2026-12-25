@@ -128,6 +128,10 @@ dsh plugin --profile web add -w github:cjb1234567/dsh-desktop-remote
 
 [安装指南](<https://github.com/cjb1234567/dsh-desktop-remote/blob/main/docs/installation.zh.md>) · [兼容性](<https://github.com/cjb1234567/dsh-desktop-remote/blob/main/docs/compatibility.zh.md>) · [协议](<https://github.com/cjb1234567/dsh-desktop-remote/blob/main/docs/protocol.md>) · [隐私说明](<https://github.com/cjb1234567/dsh-desktop-remote/blob/main/docs/PRIVACY.md>)
 
-## Acknowledgements / 致谢
+## License and acknowledgements / 许可与致谢
 
-Thanks to [liguobao/ds-harness-remote](<https://github.com/liguobao/ds-harness-remote>) and its contributors for the foundation. 感谢原项目及贡献者提供的基础。保留作者署名与 [MIT license](<https://github.com/cjb1234567/dsh-desktop-remote/blob/main/packages/plugin/LICENSE>)。DSH Desktop Remote is an independent community project, not an official DeepSeek product.
+Starting with 0.3.4, this fork's own contributions are source-available under [MIT + No Capture (MITNC-1.1)](https://github.com/cjb1234567/dsh-desktop-remote/blob/main/LICENSE). Commercial use and resale are permitted subject to the license, including its Excluded Party rules. Earlier releases retain their original licenses.
+
+从 0.3.4 起，本分支原创部分采用 MITNC-1.1。未被条款排除的用户可按许可商用和转售。旧版授权不变。
+
+Thanks to **liguobao** and **DSH Remote contributors** for [ds-harness-remote](https://github.com/liguobao/ds-harness-remote). Upstream code remains under [MIT](https://github.com/cjb1234567/dsh-desktop-remote/blob/main/UPSTREAM-MIT.txt). Third-party components retain their own licenses. DSH Desktop Remote is not an official DeepSeek product.

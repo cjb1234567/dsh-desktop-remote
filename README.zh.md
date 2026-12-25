@@ -28,7 +28,7 @@ DSH Desktop Remote（`dsh-desktop-remote`）通过可信局域网和官方 Typer
 
 ## 发布渠道
 
-`0.3.3` 是当前 **`latest`** 正式版。npm 的 **`beta`** tag 用于测试预发布版本。两端需保持相同插件版本；`0.2.x` 与 `0.3.x` 插件不互通。
+`0.3.4` 是当前 **`latest`** 正式版。npm 的 **`beta`** tag 用于测试预发布版本。两端需保持相同插件版本；`0.2.x` 与 `0.3.x` 插件不互通。
 
 ## 核心能力
 
@@ -120,6 +120,8 @@ Desktop 的保留 `desktop` profile 请使用其自带插件管理或官方 laun
 
 ## 致谢与许可
 
-感谢 [liguobao/ds-harness-remote](<https://github.com/liguobao/ds-harness-remote>) 原项目。保留原作者 **liguobao** 与 **DSH Remote contributors** 的署名，使用 [MIT 许可](<packages/plugin/LICENSE>)。
+从 0.3.4 起，本分支的原创部分采用 [MIT + No Capture（MITNC-1.1）](LICENSE)，源码可查看。未被条款排除的用户可按许可商用和转售。已发布的旧版本仍适用原许可。
+
+感谢 **liguobao** 与 **DSH Remote contributors** 提供的 [ds-harness-remote](https://github.com/liguobao/ds-harness-remote)。上游代码保留 [MIT 许可](UPSTREAM-MIT.txt)，第三方组件沿用各自许可。
 
 DSH Desktop Remote 不是 DeepSeek 官方产品。DeepSeek 及相关名称与商标归各自权利人所有。

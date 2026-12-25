@@ -2,6 +2,11 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.4 — 2026-12-25
+
+- 本分支原创部分改用 [MIT + No Capture（MITNC-1.1）](../LICENSE)。未被排除的用户仍可按条款商用和转售。上游 MIT 许可、第三方许可和旧版授权不变。
+- This fork's own contributions now use [MIT + No Capture (MITNC-1.1)](../LICENSE). Non-excluded users may still use and resell the software commercially under its terms. Upstream MIT, third-party and previous release licenses are unchanged.
+
 ## 0.3.3 — 2026-12-24
 
 > 正式版 / Stable release：npm `latest` dist-tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。

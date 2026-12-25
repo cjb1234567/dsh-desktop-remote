@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop-remote",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "Enter the complete native remote DeepSeek Harness UI and workspace environment over an encrypted direct LAN connection.",
   "keywords": [
     "deepseek",
@@ -21,7 +21,7 @@
     "url": "https://github.com/cjb1234567/dsh-desktop-remote/issues"
   },
   "author": "cjb1234567",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "type": "module",
   "main": "./index.js",
@@ -48,6 +48,7 @@
     "packages/plugin/public.d.ts",
     "packages/plugin/bin/dsh-desktop-remote.js",
     "packages/plugin/LICENSE",
+    "UPSTREAM-MIT.txt",
     "cordis.patch.yml",
     "locale/",
     "package.json",

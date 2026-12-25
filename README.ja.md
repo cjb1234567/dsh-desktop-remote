@@ -93,6 +93,8 @@ Desktop 専用の `desktop` profile には、Desktop 自身のプラグイン管
 
 ## 謝辞とライセンス
 
-原プロジェクト [liguobao/ds-harness-remote](<https://github.com/liguobao/ds-harness-remote>) に感謝します。原作者 **liguobao** と **DSH Remote contributors** の表記を保持します。[MIT ライセンス](<packages/plugin/LICENSE>)で提供されます。
+0.3.4 以降、このフォーク独自の部分には [MIT + No Capture（MITNC-1.1）](LICENSE) が適用されます。除外対象でない利用者は、条件に従って商用利用・再販売が可能です。旧版のライセンスは変わりません。
+
+[ds-harness-remote](https://github.com/liguobao/ds-harness-remote) の原作者 **liguobao** と **DSH Remote contributors** に感謝します。上流コードには [MIT ライセンス](UPSTREAM-MIT.txt)、第三者のコンポーネントには各自のライセンスが引き続き適用されます。
 
 DSH Desktop Remote は DeepSeek の公式製品ではありません。DeepSeek および関連する名称・商標は、それぞれの権利者に帰属します。

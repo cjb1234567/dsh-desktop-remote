@@ -12,7 +12,19 @@
 
 ## 動画デモ
 
-3 言語のデモを見る：[日本語動画](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-JA.mp4>) · [English video](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-EN.mp4>) · [中文视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-ZH.mp4>) · [字幕ファイルと全素材](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+言語を選択：[日本語](<#日本語デモ>) · [English](<#english-demo>) · [中文](<#中文演示>) · [字幕ファイルと高画質版のダウンロード](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+
+### 日本語デモ
+
+https://github.com/user-attachments/assets/553564ed-b61b-4ba6-96fb-8ff7a3fa348b
+
+### English Demo
+
+https://github.com/user-attachments/assets/51522209-d679-4357-8a32-a1d1043539a8
+
+### 中文演示
+
+https://github.com/user-attachments/assets/73c3810e-ed1a-4ff8-a7ef-b13a5253db69
 
 動画では、オフィスの PC で DSH を起動したまま、ノート PC からタスクを送り、ノート PC を閉じても Host 側で作業が続き、あとで同じセッションに戻って結果を確認する流れを紹介しています。承認や追加入力が必要な手順は、その場で待機します。
 

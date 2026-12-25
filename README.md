@@ -12,7 +12,19 @@ Before heading out, ask DSH to add pagination tests for the orders API, run the 
 
 ## See it in action
 
-Watch the three-language demo: [English video](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-EN.mp4>) · [中文视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-ZH.mp4>) · [日本語動画](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-JA.mp4>) · [subtitle files](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+**Choose a language:** [English](<#demo-english>) · [中文](<#demo-chinese>) · [日本語](<#demo-japanese>) · [subtitle files and high-quality downloads](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+
+### Demo — English
+
+https://github.com/user-attachments/assets/51522209-d679-4357-8a32-a1d1043539a8
+
+### Demo — 中文
+
+https://github.com/user-attachments/assets/73c3810e-ed1a-4ff8-a7ef-b13a5253db69
+
+### Demo — 日本語
+
+https://github.com/user-attachments/assets/553564ed-b61b-4ba6-96fb-8ff7a3fa348b
 
 The demo shows the intended workflow: keep DSH running on an office computer, send a task from a laptop, close the laptop, and reconnect later to find the result in the same session. The Host continues the work; steps that require approval or more input wait for you.
 

@@ -12,7 +12,19 @@
 
 ## 视频演示
 
-观看三语演示：[中文版视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-ZH.mp4>) · [English 视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-EN.mp4>) · [日本語视频](<https://github.com/cjb1234567/dsh-desktop-remote/releases/download/v0.3.5/DSH-Desktop-Remote-JA.mp4>) · [字幕文件与全部资源](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+选择语言：[中文版](<#中文演示>) · [English](<#english-demo>) · [日本語](<#日本語デモ>) · [字幕文件与原画质下载](<https://github.com/cjb1234567/dsh-desktop-remote/releases/tag/v0.3.5>)
+
+### 中文演示
+
+https://github.com/user-attachments/assets/73c3810e-ed1a-4ff8-a7ef-b13a5253db69
+
+### English Demo
+
+https://github.com/user-attachments/assets/51522209-d679-4357-8a32-a1d1043539a8
+
+### 日本語デモ
+
+https://github.com/user-attachments/assets/553564ed-b61b-4ba6-96fb-8ff7a3fa348b
 
 视频展示了完整流程：办公电脑保持开机，让 DSH 随时待命；用笔记本发出任务；合上笔记本后，任务继续在办公电脑上运行；稍后重新连回同一会话查看结果。需要审批或补充信息的步骤会等待确认。
 

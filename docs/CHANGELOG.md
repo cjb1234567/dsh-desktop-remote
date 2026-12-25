@@ -2,6 +2,11 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.7-beta.1 — 2026-12-25
+
+- 工作区上传分块从 64 KiB 增至 2 MiB，60 MiB 文件的分块确认从 960 次减少至 30 次。请两端一起更新，旧客户端会拒绝新主机返回的大分块。
+- Workspace uploads now use 2 MiB chunks instead of 64 KiB, reducing acknowledgements for a 60 MiB file from 960 to 30. Update both ends together: older clients reject the new Host's larger chunks.
+
 ## 0.3.5 — 2026-12-25
 
 > 正式版 / Stable release：npm `latest` tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。与 `0.2.x` 插件不互通，两端需同时升级。

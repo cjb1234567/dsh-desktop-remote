@@ -1,11 +1,11 @@
-import { workspaceUploadMaxBytes } from './workspace-transfer-limits.js'
+import { workspaceUploadMaxBytes, WORKSPACE_UPLOAD_CHUNK_BYTES } from './workspace-transfer-limits.js'
 import { constants } from 'node:fs'
 import { open, type FileHandle } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import type { RemoteClientCore } from '@dsh-remote/client-core'
 import { z } from 'zod'
 
-const CHUNK = 64 * 1024
+const CHUNK = WORKSPACE_UPLOAD_CHUNK_BYTES
 
 /** Reuses the dedicated connection-owned uploader, never a filesystem RPC. */
 export async function uploadRemoteFile(client: Pick<RemoteClientCore, 'rpc'> & Partial<Pick<RemoteClientCore, 'getStats'>>, sessionId: string,

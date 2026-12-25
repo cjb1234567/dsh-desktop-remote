@@ -8,4 +8,4 @@
  * The repository's scripts/verify-dsh-plugin.mjs checks this against both
  * distribution manifests before release.
  */
-export const PLUGIN_VERSION = '0.3.6-beta.1'
+export const PLUGIN_VERSION = '0.3.7-beta.1'

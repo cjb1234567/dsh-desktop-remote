@@ -40,7 +40,7 @@ Earlier plugin names are not aliases: remove any earlier installation through it
 
 ## Release channels
 
-`0.3.6-beta.1` is a beta prerelease for testing remote image and mixed-file uploads. It uses npm's **`beta`** tag; the stable **`latest`** release remains `0.3.5`. Both computers must use the same plugin version. `0.2.x` plugins are not interoperable with `0.3.x` releases.
+`0.3.7-beta.1` uses 2 MiB chunks for workspace uploads. Install this **`beta`** on both computers. The stable **`latest`** release remains `0.3.5`. `0.2.x` plugins are not interoperable with `0.3.x` releases.
 
 ## Features
 

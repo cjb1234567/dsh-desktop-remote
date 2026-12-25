@@ -1,6 +1,6 @@
 import type { Translate } from '../client-locale.js'
 import type { StatusFeed } from '../status-stream.js'
-import { workspaceUploadMaxBytes } from '../workspace-transfer-limits.js'
+import { workspaceUploadMaxBytes, WORKSPACE_UPLOAD_CHUNK_BYTES } from '../workspace-transfer-limits.js'
 import { storedWorkspaceSelection } from './navigation.js'
 import type { ClientReact, RemoteStatus } from './types.js'
 
@@ -38,7 +38,7 @@ export async function uploadDroppedFile(file: File, sessionId: string, selection
   try {
     const opened = await call<{ uploadId: string; chunkBytes: number }>('open', { name: file.name, totalBytes: file.size })
     const size = opened.chunkBytes
-    if (opened.uploadId !== uploadId || !Number.isInteger(size) || size <= 0 || size > 65536) throw new Error('INVALID_OPEN')
+    if (opened.uploadId !== uploadId || !Number.isInteger(size) || size <= 0 || size > WORKSPACE_UPLOAD_CHUNK_BYTES) throw new Error('INVALID_OPEN')
     for (let offset = 0; offset < file.size; offset += size) {
       const end = Math.min(offset + size, file.size)
       const bytes = new Uint8Array(await file.slice(offset, end).arrayBuffer())

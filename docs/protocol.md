@@ -358,7 +358,7 @@ Desktop 在远程对话中拖入普通文件时，按下列四个方法经本机
 
 - totalBytes 为非负整数，允许零字节。Host 验证路径为 LAN/直接 P2P 时最大 1 GiB（1,073,741,824 bytes），TURN/Relay/未知最大 20 MiB。open/chunk/commit 都重新检查，较大传输降级到中继时拒绝并清理；当前插件 LAN 路径不自动降级。
 - name 是单个文件名，UTF-8 最多 220 bytes；禁止 `/`、`\`、ASCII 控制字符、DEL、`<>:"|?*`、`.`/`..`、尾部点/空格、Windows 保留名和 `.dsh-upload-` 前缀。不接受 cwd、目录或路径。
-- 当前 open 返回 chunkBytes=65536，表示每块解码后最多 64 KiB。data 为标准 canonical Base64（含必需 padding），不是 Base64URL；不可为空，offset 必须等于已确认累计 receivedBytes，总量不能超过声明。Client 按切片编码并核对回包，不展开整个文件或重复追加。
+- 当前 open 返回 chunkBytes=2097152，表示每块解码后最多 2 MiB。JSON/base64 请求编码后严格小于 4 MiB 安全消息上限，再由 SecureMessageCodec 切分成小帧加密传送。data 为标准 canonical Base64（含必需 padding），不是 Base64URL；不可为空，offset 必须等于已确认累计 receivedBytes，总量不能超过声明。Client 按切片编码并核对回包，不展开整个文件或重复追加。60 MiB 文件最多需 30 次 chunk 确认，而原 64 KiB 分块需 960 次。
 - 收满才能 commit；零字节可直接 open→commit。Host flush 后以 hard-link 原子、无覆盖发布；文件、目录、符号链接均不覆盖。同名尝试 `name (1).ext` 等，最多 10,000 候选；返回 path 精确等于 `./` + 最终 name，bytes 等于声明值。
 - abort 只删除同会话的未提交上传；不存在/已提交时幂等成功，不删除发布文件。其他会话活动句柄返回 `UPLOAD_NOT_FOUND`，不能破坏原上传。
 

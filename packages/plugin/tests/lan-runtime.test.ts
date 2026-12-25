@@ -7,7 +7,7 @@ import { createEvent } from '@dsh-remote/protocol'
 import { ClientModeRuntime } from '../src/client-runtime.js'
 import { uploadDroppedFile } from '../src/client/workspace-drop.js'
 import { unwrapControlResult } from '../src/client/control-result.js'
-import { WorkspaceUploadHost } from '../src/workspace-upload.js'
+import { WorkspaceUploadHost, WORKSPACE_UPLOAD_CHUNK } from '../src/workspace-upload.js'
 import { resolveConfig } from '../src/config.js'
 import { ConnectionController } from '../src/connection-controller.js'
 import { HarnessRemoteBridge } from '../src/harness-remote-bridge.js'
@@ -96,16 +96,22 @@ describe('LAN runtime authenticated selection and recovery', () => {
     s.business.capabilities.mockReturnValue(['harness.remote.v1', 'workspace.upload.v1'])
     const status = await s.runtime.setMode('remote', s.configuredId)
     const selection = status.uploadSelection as string
-    const signal = AbortSignal.timeout(8000)
-    const control = async <T,>(endpoint: string, payload: unknown) =>
-      unwrapControlResult(await s.runtime.handleControl(endpoint, payload, signal), 'failed') as T
-    const bytes = Uint8Array.from({ length: 65539 }, (_, i) => i % 256)
+    const signal = AbortSignal.timeout(30_000)
+    const control = async <T,>(endpoint: string, payload: unknown) => {
+      const value = unwrapControlResult(await s.runtime.handleControl(endpoint, payload, signal), 'failed')
+      if (endpoint === 'workspace.upload.open') {
+        const params = (payload as { params: { uploadId: string } }).params
+        expect(value).toEqual({ uploadId: params.uploadId, chunkBytes: WORKSPACE_UPLOAD_CHUNK })
+      }
+      return value as T
+    }
+    const bytes = Uint8Array.from({ length: WORKSPACE_UPLOAD_CHUNK + 13 }, (_, i) => i % 256)
     const file = new File([bytes], 'report.zip')
     await writeFile(join(root, file.name), 'original')
     const upload = (id: string, check = () => {}) => uploadDroppedFile(file, id, selection, control, check, () => {})
     await expect(upload('remote-session')).resolves.toBe('@"./report (1).zip"')
     expect(await readFile(join(root, file.name), 'utf8')).toBe('original')
-    expect(await readFile(join(root, 'report (1).zip'))).toEqual(Buffer.from(bytes))
+    expect((await readFile(join(root, 'report (1).zip'))).equals(bytes)).toBe(true)
     await expect(upload('unknown')).rejects.toThrow()
     const controller = new AbortController()
     await expect(uploadDroppedFile(file, 'remote-session', selection, control,

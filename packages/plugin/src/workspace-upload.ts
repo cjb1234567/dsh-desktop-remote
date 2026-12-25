@@ -1,4 +1,4 @@
-import { workspaceUploadMaxBytes } from './workspace-transfer-limits.js'
+import { workspaceUploadMaxBytes, WORKSPACE_UPLOAD_CHUNK_BYTES } from './workspace-transfer-limits.js'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { link, lstat, open, realpath, stat, unlink, type FileHandle } from 'node:fs/promises'
@@ -7,7 +7,7 @@ import { z } from 'zod'
 import { RpcError } from './safe-error.js'
 
 export const WORKSPACE_UPLOAD_BYTES = 20 * 1024 * 1024
-export const WORKSPACE_UPLOAD_CHUNK = 64 * 1024
+export const WORKSPACE_UPLOAD_CHUNK = WORKSPACE_UPLOAD_CHUNK_BYTES
 const scope = z.object({ sessionId: z.string().min(1).max(512), uploadId: z.string().uuid() }).strict()
 const openParams = scope.extend({ name: z.string().min(1), totalBytes: z.number().int().min(0).max(workspaceUploadMaxBytes("LAN")) }).strict()
 const chunkParams = scope.extend({ offset: z.number().int().min(0), data: z.string().min(1).max(Math.ceil(WORKSPACE_UPLOAD_CHUNK / 3) * 4) }).strict()

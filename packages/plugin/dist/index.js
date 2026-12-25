@@ -109763,6 +109763,7 @@ function serializedBytes(value) {
 }
 
 // src/workspace-transfer-limits.ts
+var WORKSPACE_UPLOAD_CHUNK_BYTES = 2 * 1024 * 1024;
 function workspaceUploadMaxBytes(mode2) {
   return mode2 === "LAN" || mode2 === "P2P" ? 1024 * 1024 * 1024 : 20 * 1024 * 1024;
 }
@@ -109773,7 +109774,7 @@ import { constants } from "node:fs";
 import { link, lstat, open as open3, realpath, stat as stat2, unlink } from "node:fs/promises";
 import { extname, isAbsolute, join as join2 } from "node:path";
 var WORKSPACE_UPLOAD_BYTES = 20 * 1024 * 1024;
-var WORKSPACE_UPLOAD_CHUNK = 64 * 1024;
+var WORKSPACE_UPLOAD_CHUNK = WORKSPACE_UPLOAD_CHUNK_BYTES;
 var scope2 = external_exports2.object({ sessionId: external_exports2.string().min(1).max(512), uploadId: external_exports2.string().uuid() }).strict();
 var openParams = scope2.extend({ name: external_exports2.string().min(1), totalBytes: external_exports2.number().int().min(0).max(workspaceUploadMaxBytes("LAN")) }).strict();
 var chunkParams = scope2.extend({ offset: external_exports2.number().int().min(0), data: external_exports2.string().min(1).max(Math.ceil(WORKSPACE_UPLOAD_CHUNK / 3) * 4) }).strict();
@@ -113610,7 +113611,7 @@ function normalizeThemeNamespace(namespace) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.6-beta.1";
+var PLUGIN_VERSION = "0.3.7-beta.1";
 
 // src/diagnostics.ts
 var DIAGNOSTIC_ENTRY_LIMIT = 2e3;
@@ -113898,7 +113899,7 @@ function errorCode2(error123) {
 import { constants as constants2 } from "node:fs";
 import { open as open4 } from "node:fs/promises";
 import { randomUUID as randomUUID4 } from "node:crypto";
-var CHUNK = 64 * 1024;
+var CHUNK = WORKSPACE_UPLOAD_CHUNK_BYTES;
 async function uploadRemoteFile(client, sessionId, localPath, name3, signal, assertCurrent) {
   const uploadId = randomUUID4();
   const scope3 = { sessionId, uploadId };

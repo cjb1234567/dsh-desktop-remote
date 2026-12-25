@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { uploadRemoteFile } from '../src/remote-file-upload.js'
 import { uploadDroppedFile, uploadDroppedFiles } from '../src/client/workspace-drop.js'
+import { WORKSPACE_UPLOAD_CHUNK_BYTES } from '../src/workspace-transfer-limits.js'
 import { WorkspaceUploadHost } from '../src/workspace-upload.js'
 import { RemoteSessionTools } from '../src/remote-session-tools.js'
 import { RemoteTypertGateway } from '../src/remote-typert-gateway.js'
@@ -66,6 +67,31 @@ it('uploads pure and mixed image drops through the remote workspace transfer', a
 })
 
 describe('Remote upload tool transfer and receipts', () => {
+  it('uses bounded large chunks for a 60 MiB LAN file instead of 960 round trips', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'remote-upload-throughput-'))
+    const local = join(root, '60-mib.bin')
+    await writeFile(local, '')
+    await truncate(local, 60 * 1024 * 1024)
+    const calls: string[] = []
+    let received = 0
+    const rpc = vi.fn(async (method: string, params: { uploadId: string; offset: number; totalBytes?: number }) => {
+      calls.push(method)
+      if (method === 'workspace.upload.open') return { uploadId: params.uploadId, chunkBytes: WORKSPACE_UPLOAD_CHUNK_BYTES }
+      if (method === 'workspace.upload.chunk') {
+        received = params.offset + Math.min(WORKSPACE_UPLOAD_CHUNK_BYTES, 60 * 1024 * 1024 - params.offset)
+        return { uploadId: params.uploadId, receivedBytes: received }
+      }
+      return { name: '60-mib.bin', path: './60-mib.bin', bytes: 60 * 1024 * 1024 }
+    })
+    try {
+      const result = await uploadRemoteFile({ rpc, getStats: () => ({ mode: 'LAN' }) } as unknown as RemoteClientCore,
+        'session-a', local, '60-mib.bin', new AbortController().signal, () => {})
+      expect(result.status).toBe('accepted')
+      expect(received).toBe(60 * 1024 * 1024)
+      expect(calls.filter(method => method === 'workspace.upload.chunk')).toHaveLength(30)
+      expect(WORKSPACE_UPLOAD_CHUNK_BYTES).toBe(2 * 1024 * 1024)
+    } finally { await rm(root, { recursive: true, force: true }) }
+  })
   it('checks the actual client path before reading large files and stops after a path downgrade', async () => {
     await runScenarios(['LAN', 'P2P', 'TURN', 'Relay', undefined].map(initial => ({ name: initial ?? 'unknown', run: async () => {
       const root = await mkdtemp(join(tmpdir(), 'remote-upload-limit-'))

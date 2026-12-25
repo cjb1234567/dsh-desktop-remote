@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SafeLogger } from '../src/logging.js'
-import { createRpcRequest } from '@dsh-remote/protocol'
+import { createRpcRequest, encodeMessage, MAX_SECURE_MESSAGE_BYTES } from '@dsh-remote/protocol'
 import { WorkspaceUploadHost, WORKSPACE_UPLOAD_BYTES, WORKSPACE_UPLOAD_CHUNK } from '../src/workspace-upload.js'
 import { RpcRouter } from '../src/rpc-router.js'
 
@@ -47,6 +47,15 @@ it('allows 1 GiB only on live direct paths and discards a large upload after rel
     expect(await readdir(root)).toEqual([])
     await expect(host.call('workspace.upload.open', request('too-large', 1024 * 1024 * 1024 + 1))).rejects.toThrow()
   }
+})
+
+it('keeps the larger two-MiB base64 chunk under the secure-message cap', () => {
+  const p = request('large.bin', WORKSPACE_UPLOAD_CHUNK)
+  const encoded = encodeMessage(createRpcRequest('workspace.upload.chunk', {
+    ...scope(p), offset: 0, data: Buffer.alloc(WORKSPACE_UPLOAD_CHUNK).toString('base64'),
+  }))
+  expect(encoded.byteLength).toBeGreaterThan(2 * 1024 * 1024)
+  expect(encoded.byteLength).toBeLessThan(MAX_SECURE_MESSAGE_BYTES)
 })
 
 describe('workspace-root upload authority and lifecycle', () => {

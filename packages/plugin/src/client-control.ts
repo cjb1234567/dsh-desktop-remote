@@ -72,7 +72,17 @@ export class ClientControl {
         const method = endpoint as keyof typeof uploadRequests
         const request = uploadRequests[method].safeParse(params)
         if (!request.success) throw new ClientModeError('INVALID_MESSAGE', 'Invalid upload request.')
-        const result = await remote.client.rpc(method, request.data, signal)
+        const binary = remote.features.binaryUpload && remote.client.getStats().mode === 'LAN'
+        let result: unknown
+        if (binary && method === 'workspace.upload.chunk' && 'data' in request.data) {
+          const { data, ...header } = request.data
+          if (typeof data !== 'string') throw new ClientModeError('INVALID_MESSAGE', 'Expected encoded upload bytes.')
+          const bytes = Buffer.from(data, 'base64')
+          if (!bytes.length || bytes.toString('base64') !== data) throw new ClientModeError('INVALID_MESSAGE', 'Invalid upload bytes.')
+          result = await remote.client.rpc(method, header, signal, { lanUploadBytes: bytes })
+        } else {
+          result = await remote.client.rpc(method, request.data, signal)
+        }
         if (!current()) throw new ClientModeError('REMOTE_NOT_CONNECTED', 'Remote workspace selection changed.')
         return ok(result)
       }

@@ -11,6 +11,7 @@ export const WORKSPACE_UPLOAD_CHUNK = WORKSPACE_UPLOAD_CHUNK_BYTES
 const scope = z.object({ sessionId: z.string().min(1).max(512), uploadId: z.string().uuid() }).strict()
 const openParams = scope.extend({ name: z.string().min(1), totalBytes: z.number().int().min(0).max(workspaceUploadMaxBytes("LAN")) }).strict()
 const chunkParams = scope.extend({ offset: z.number().int().min(0), data: z.string().min(1).max(Math.ceil(WORKSPACE_UPLOAD_CHUNK / 3) * 4) }).strict()
+const binaryParams = chunkParams.extend({ data: z.instanceof(Uint8Array) })
 
 /** The authenticated local UI may forward only these exact transfer messages. */
 export const uploadRequests = {
@@ -110,10 +111,11 @@ export class WorkspaceUploadHost {
   }
 
   private async append(input: unknown) {
-    const p = chunkParams.parse(input)
+    const binary = this.transportMode() === 'LAN' && (input as { data?: unknown } | null)?.data instanceof Uint8Array
+    const p = binary ? binaryParams.parse(input) : chunkParams.parse(input)
     const upload = this.requireUpload(p)
-    const data = Buffer.from(p.data, 'base64')
-    if (!data.length || data.length > WORKSPACE_UPLOAD_CHUNK || data.toString('base64') !== p.data
+    const data = typeof p.data === 'string' ? Buffer.from(p.data, 'base64') : Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength)
+    if (!data.length || data.length > WORKSPACE_UPLOAD_CHUNK || (typeof p.data === 'string' && data.toString('base64') !== p.data)
       || p.offset !== upload.received || upload.received + data.length > upload.totalBytes) throw failure('UPLOAD_INVALID_CHUNK')
     await this.validateRoot(upload)
     let written = 0

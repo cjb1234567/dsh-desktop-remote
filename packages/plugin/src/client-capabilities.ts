@@ -1,5 +1,5 @@
 import { RemoteClientCore, remoteWorkspaceTypeAvailable } from '@dsh-remote/client-core'
-import { MAX_REMOTE_CAPABILITY_ENTRIES, parseRemoteWorkspaceTypes } from '@dsh-remote/protocol'
+import { LAN_UPLOAD_CAPABILITY, MAX_REMOTE_CAPABILITY_ENTRIES, parseRemoteWorkspaceTypes } from '@dsh-remote/protocol'
 import type { RemoteHostFeatures } from './client-runtime-contract.js'
 import { ClientModeError, isRecord } from './client-runtime-contract.js'
 
@@ -59,6 +59,8 @@ export async function probeRemoteHostFeatures(
   return {
     commandList: remoteGateway,
     workspaceUpload: capabilities.has('workspace.upload.v1'),
+    ...(capabilities.has('workspace.upload.v1') && capabilities.has(LAN_UPLOAD_CAPABILITY)
+      && client.getStats().mode === 'LAN' ? { binaryUpload: true } : {}),
     fileViewer: capabilities.has('fileviewer.read.v1'),
     terminal,
     remoteGateway,

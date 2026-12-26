@@ -2,6 +2,7 @@ import {
   createRpcRequest,
   decodeMessage,
   encodeMessage,
+  encodeLanUpload,
   type EventPayload,
   type RemoteEventName,
   type RemoteMessage,
@@ -39,6 +40,8 @@ interface PendingCall {
 /** Per-call override for endpoints that legitimately outlive the client-wide deadline. */
 export interface RemoteRpcOptions {
   timeoutMs?: number
+  /** Only after the authenticated LAN Host advertises workspace.upload.binary.v1. */
+  lanUploadBytes?: Uint8Array
 }
 
 export class RemoteClientCore {
@@ -104,7 +107,9 @@ export class RemoteClientCore {
     // Do not await the write: timeout, abort, or close must be able to settle
     // the RPC even when the transport send itself never completes.
     try {
-      const send = this.transport.send(encodeMessage(request))
+      const bytes = typeof options === 'object' ? options.lanUploadBytes : undefined
+      if (bytes && this.getStats().mode !== 'LAN') throw new Error('LAN upload transport changed')
+      const send = this.transport.send(bytes ? encodeLanUpload(request, bytes) : encodeMessage(request))
       void send.catch(error => {
         this.rejectPending(request.id, transportSendError(error))
       })

@@ -18,9 +18,20 @@ type DropProps = {
 }
 
 function base64(bytes: Uint8Array): string {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
-  return btoa(binary)
+  const native = (bytes as Uint8Array & { toBase64?(): string }).toBase64
+  if (native) return native.call(bytes)
+  // Bounded fallback for runtimes without Uint8Array.toBase64. Decode only
+  // ASCII output, never raw image bytes (TextDecoder latin1 is Windows-1252).
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+  const out = new Uint8Array(Math.ceil(bytes.length / 3) * 4)
+  for (let i = 0, j = 0; i < bytes.length; i += 3) {
+    const n = bytes[i]! << 16 | (bytes[i + 1] ?? 0) << 8 | (bytes[i + 2] ?? 0)
+    out[j++] = alphabet.charCodeAt(n >>> 18)
+    out[j++] = alphabet.charCodeAt((n >>> 12) & 63)
+    out[j++] = i + 1 < bytes.length ? alphabet.charCodeAt((n >>> 6) & 63) : 61
+    out[j++] = i + 2 < bytes.length ? alphabet.charCodeAt(n & 63) : 61
+  }
+  return new TextDecoder().decode(out)
 }
 
 /** Only the dropped File's bytes cross loopback. Never ask Desktop to resolve a local path. */
@@ -39,13 +50,27 @@ export async function uploadDroppedFile(file: File, sessionId: string, selection
     const opened = await call<{ uploadId: string; chunkBytes: number }>('open', { name: file.name, totalBytes: file.size })
     const size = opened.chunkBytes
     if (opened.uploadId !== uploadId || !Number.isInteger(size) || size <= 0 || size > WORKSPACE_UPLOAD_CHUNK_BYTES) throw new Error('INVALID_OPEN')
-    for (let offset = 0; offset < file.size; offset += size) {
+    const prepare = async (offset: number) => {
+      check()
       const end = Math.min(offset + size, file.size)
       const bytes = new Uint8Array(await file.slice(offset, end).arrayBuffer())
+      check()
       if (bytes.length !== end - offset) throw new Error('INCOMPLETE_READ')
-      const ack = await call<{ uploadId: string; receivedBytes: number }>('chunk', { offset, data: base64(bytes) })
+      return { offset, end, data: base64(bytes) }
+    }
+    // Loopback HTTP requests can arrive out of order. Overlap only local file
+    // preparation with the outstanding remote write; never speculate a commit.
+    let prepared = file.size ? await prepare(0) : undefined
+    while (prepared) {
+      const { offset, end, data } = prepared
+      const writing = call<{ uploadId: string; receivedBytes: number }>('chunk', { offset, data })
+      const next = end < file.size ? prepare(end).then(value => ({ value }), error => ({ error })) : undefined
+      const ack = await writing
       if (ack.uploadId !== uploadId || ack.receivedBytes !== end) throw new Error('INVALID_ACK')
       progress(end)
+      const read = await next
+      if (read && 'error' in read) throw read.error
+      prepared = read?.value
     }
     check()
     saving?.()
@@ -68,10 +93,11 @@ export async function uploadDroppedFile(file: File, sessionId: string, selection
 /** Keep every OS-dropped file in one remote-only path, including image blends. */
 export async function uploadDroppedFiles(files: readonly File[], sessionId: string, selection: string, control: Control,
   check: () => void, progress: (file: File, index: number, total: number, received: number) => void,
-  saving: (file: File) => void): Promise<string[]> {
-  const references: string[] = []
+  saving: (file: File) => void, references: string[] = []): Promise<string[]> {
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index]!
+    check()
+    progress(file, index + 1, files.length, 0)
     references.push(await uploadDroppedFile(file, sessionId, selection, control, check,
       received => progress(file, index + 1, files.length, received), () => saving(file)))
   }
@@ -155,13 +181,13 @@ export function createWorkspaceDrop(React: ClientReact) {
             || container.getAttribute('data-conversation-session') !== sessionId) throw new Error('SELECTION_CHANGED')
         }
         void (async () => {
-          let refs: string[] = []
+          const refs: string[] = []
           let failure = ''
           try {
-            refs = await uploadDroppedFiles(files, sessionId, selection, control, check, (file, current, total, received) =>
+            await uploadDroppedFiles(files, sessionId, selection, control, check, (file, current, total, received) =>
               setNotice({ text: t('dropProgress', { name: file.name, current, total }),
                 percent: Math.floor(received * 100 / Math.max(1, file.size)) }),
-            file => setNotice({ text: t('dropSaving', { name: file.name }), saving: true }))
+            file => setNotice({ text: t('dropSaving', { name: file.name }), saving: true }), refs)
           } catch (error) {
             failure = error instanceof Error && error.message === 'COMMIT_UNCERTAIN' ? t('dropUncertain')
               : operation.signal.aborted ? t('dropCancelled') : t('dropFailed', { name: files[refs.length]!.name })

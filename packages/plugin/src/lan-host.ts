@@ -3,7 +3,7 @@ import { isIP } from 'node:net'
 import { platform } from 'node:os'
 import { WebSocket, WebSocketServer } from 'ws'
 import { NoiseIkSession, createNoisePrologue, fromBase64Url, toBase64Url } from '@dsh-remote/crypto'
-import { SecureMessageCodec, decodeMessage, encodeMessage, type RemoteMessage } from '@dsh-remote/protocol'
+import { SecureMessageCodec, decodeLanRequest, encodeMessage, type RemoteMessage } from '@dsh-remote/protocol'
 import { SerialSend, waitForRelayCapacity } from '@dsh-remote/webrtc'
 import type { ResolvedLanConfig } from './config.js'
 import type { IdentityStore } from './identity-store.js'
@@ -269,7 +269,7 @@ class HostNoiseChannel implements AuthenticatedPeerChannel {
     if (this.closed) return
     const plaintext = this.incoming.decode(this.noise.decrypt(ciphertext))
     if (plaintext === undefined) return
-    const message = decodeMessage(plaintext)
+    const message = decodeLanRequest(plaintext)
     for (const cb of this.handlers) cb(message)
   }
   onMessage(cb: (message: RemoteMessage) => void) { this.handlers.add(cb); return () => { this.handlers.delete(cb) } }

@@ -1,4 +1,4 @@
-/** Two MiB raw leaves room for base64 and the RPC envelope under the 4 MiB secure-message cap. */
+/** Shared browser limit, also enforced by the LAN binary envelope. */
 export const WORKSPACE_UPLOAD_CHUNK_BYTES = 2 * 1024 * 1024
 
 /** Only verified direct paths receive the larger budget; unknown paths fail closed. */

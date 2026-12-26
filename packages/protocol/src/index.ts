@@ -1202,6 +1202,42 @@ export function decodeMessage(data: Uint8Array | string): RemoteMessage {
   return parseRemoteMessage(JSON.parse(text))
 }
 
+// LAN only, inside the authenticated carrier. Only the chunk body is binary;
+// all other methods and the standard correlation/response envelope stay JSON.
+export const LAN_UPLOAD_CAPABILITY = 'workspace.upload.binary.v1'
+export const LAN_UPLOAD_MAX_CHUNK = 2 * 1024 * 1024
+const uploadMagic = 0x44555031 // DUP1
+const uploadHeader = z.object({
+  id: z.string().min(1).max(128), timestamp: z.number().int().positive(),
+  sessionId: z.string().min(1).max(512), uploadId: z.string().uuid(),
+  offset: z.number().int().nonnegative().max(1024 * 1024 * 1024),
+}).strict()
+
+export function encodeLanUpload(request: RemoteMessage<RpcRequestPayload>, bytes: Uint8Array): Uint8Array {
+  if (request.type !== 'rpc.request' || request.payload.method !== 'workspace.upload.chunk'
+    || !bytes.length || bytes.length > LAN_UPLOAD_MAX_CHUNK) throw new Error('Invalid LAN upload')
+  const { id, timestamp } = request
+  const params = uploadHeader.omit({ id: true, timestamp: true }).parse(request.payload.params)
+  const header = new TextEncoder().encode(JSON.stringify({ id, timestamp, ...params }))
+  if (header.length > 4096) throw new Error('Oversized LAN upload header')
+  const wire = new Uint8Array(8 + header.length + bytes.length)
+  const view = new DataView(wire.buffer)
+  view.setUint32(0, uploadMagic)
+  view.setUint32(4, header.length)
+  wire.set(header, 8)
+  wire.set(bytes, 8 + header.length)
+  return wire
+}
+
+export function decodeLanRequest(wire: Uint8Array): RemoteMessage {
+  const view = new DataView(wire.buffer, wire.byteOffset, wire.byteLength)
+  if (wire.length < 8 || view.getUint32(0) !== uploadMagic) return decodeMessage(wire)
+  const end = 8 + view.getUint32(4)
+  if (end > 4104 || end >= wire.length || wire.length - end > LAN_UPLOAD_MAX_CHUNK) throw new Error('Invalid LAN upload size')
+  const { id, timestamp, ...params } = uploadHeader.parse(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(wire.subarray(8, end))))
+  return { ...createRpcRequest('workspace.upload.chunk', { ...params, data: wire.subarray(end) }, id), timestamp }
+}
+
 interface FragmentAssembly {
   total: number
   totalBytes: number

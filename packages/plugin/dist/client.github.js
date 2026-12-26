@@ -1183,9 +1183,14 @@
 
   // src/client/workspace-drop.ts
   function base64(bytes) {
-    let binary = "";
-    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
-    return btoa(binary);
+    let native = bytes.toBase64;
+    if (native) return native.call(bytes);
+    let alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", out = new Uint8Array(Math.ceil(bytes.length / 3) * 4);
+    for (let i = 0, j = 0; i < bytes.length; i += 3) {
+      let n = bytes[i] << 16 | (bytes[i + 1] ?? 0) << 8 | (bytes[i + 2] ?? 0);
+      out[j++] = alphabet.charCodeAt(n >>> 18), out[j++] = alphabet.charCodeAt(n >>> 12 & 63), out[j++] = i + 1 < bytes.length ? alphabet.charCodeAt(n >>> 6 & 63) : 61, out[j++] = i + 2 < bytes.length ? alphabet.charCodeAt(n & 63) : 61;
+    }
+    return new TextDecoder().decode(out);
   }
   async function uploadDroppedFile(file, sessionId, selection, control, check, progress, saving) {
     let uploadId = crypto.randomUUID(), scope = { sessionId, uploadId }, call = async (operation, extra = {}) => {
@@ -1196,12 +1201,19 @@
     try {
       let opened = await call("open", { name: file.name, totalBytes: file.size }), size = opened.chunkBytes;
       if (opened.uploadId !== uploadId || !Number.isInteger(size) || size <= 0 || size > 2097152) throw new Error("INVALID_OPEN");
-      for (let offset = 0; offset < file.size; offset += size) {
+      let prepare = async (offset) => {
+        check();
         let end = Math.min(offset + size, file.size), bytes = new Uint8Array(await file.slice(offset, end).arrayBuffer());
-        if (bytes.length !== end - offset) throw new Error("INCOMPLETE_READ");
-        let ack = await call("chunk", { offset, data: base64(bytes) });
+        if (check(), bytes.length !== end - offset) throw new Error("INCOMPLETE_READ");
+        return { offset, end, data: base64(bytes) };
+      }, prepared = file.size ? await prepare(0) : void 0;
+      for (; prepared; ) {
+        let { offset, end, data } = prepared, writing = call("chunk", { offset, data }), next = end < file.size ? prepare(end).then((value) => ({ value }), (error) => ({ error })) : void 0, ack = await writing;
         if (ack.uploadId !== uploadId || ack.receivedBytes !== end) throw new Error("INVALID_ACK");
         progress(end);
+        let read = await next;
+        if (read && "error" in read) throw read.error;
+        prepared = read?.value;
       }
       check(), saving?.(), committing = !0;
       let result = await call("commit");
@@ -1212,11 +1224,10 @@
       }), committing ? new Error("COMMIT_UNCERTAIN") : error;
     }
   }
-  async function uploadDroppedFiles(files, sessionId, selection, control, check, progress, saving) {
-    let references = [];
+  async function uploadDroppedFiles(files, sessionId, selection, control, check, progress, saving, references = []) {
     for (let index = 0; index < files.length; index += 1) {
       let file = files[index];
-      references.push(await uploadDroppedFile(
+      check(), progress(file, index + 1, files.length, 0), references.push(await uploadDroppedFile(
         file,
         sessionId,
         selection,
@@ -1274,7 +1285,7 @@
           (async () => {
             let refs = [], failure = "";
             try {
-              refs = await uploadDroppedFiles(
+              await uploadDroppedFiles(
                 files,
                 sessionId,
                 selection,
@@ -1284,7 +1295,8 @@
                   text: t("dropProgress", { name: file.name, current, total }),
                   percent: Math.floor(received * 100 / Math.max(1, file.size))
                 }),
-                (file) => setNotice({ text: t("dropSaving", { name: file.name }), saving: !0 })
+                (file) => setNotice({ text: t("dropSaving", { name: file.name }), saving: !0 }),
+                refs
               );
             } catch (error) {
               failure = error instanceof Error && error.message === "COMMIT_UNCERTAIN" ? t("dropUncertain") : operation.signal.aborted ? t("dropCancelled") : t("dropFailed", { name: files[refs.length].name });
@@ -2329,7 +2341,7 @@
   }
 
   // src/version.ts
-  var PLUGIN_VERSION = "0.3.7-beta.1";
+  var PLUGIN_VERSION = "0.3.7-beta.2";
 
   // src/client/icons.ts
   var deepSeekWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAACVBMVEUAAADy8vXx8fUsA3vyAAAAAXRSTlMAQObYZgAAAOxJREFUWMPtlsEOwyAMQxP+/6OnTZMGxHGcot3wDYgfhkJbs6urprzveGtu9d1NgEdto8w93GuA7zPS2RFg7ynsCOAokbtAmLr2YaeKgJ6fxpT8jCAC0qSqPyNoO5DXdvyouj4ClFAdYaDxK09uiBDCIYBf6CxLesnR0uF2pG+JmhCqrUb0AOvjjoQaYDTCEAAgMg5grhAeAQIB+/M15IcKlnUIp4CkTCd0AKb4zVsRSJVGYEVzT0agK107IMGMEurvromEpaX4wzk/IKw378kq4LafED6Oowxfk7AP2q8W16EdM3p29Eyvrv6vF0WIBfBziKyCAAAAAElFTkSuQmCC", gptWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEX////v7+++wMf////s7O3k5OTExcrX2Ny6vMTv8PPW19yXmqRqboJmaHd3eoaqrLPs7fGMjpfb3eKlpq1eYXOxs7pWWWd+gY5HSVdRVGVub3k+QU74+Pg4OkcvMT1ISlUoKjUiIy4fICueoKkaGyUSFB21Bp+qAAAAAXRSTlMAQObYZgAABChJREFUWMPtl916qjoQhlsdEwIECEgMYCBxx/u/xT1DrFUL1LO1DtY8LSLJvPnmB4gfH//sr7TPDfvdebf/xXZbkE/4zZ0MVhGHd9zJDsv+7F3//Z69tT5wljAu3tXw+TIlzXKJlhflYmJ+5uF5WpWhb54X+C/zZCmT2wJA4dJZwus0UYjIGqWyMhVbEp4yKNRRqlv0opW5PJLJ4rFJXvP4JKDRMqturBZjkMVJFYjR6iHQDQDI4+k2k51wZbWrqwp4mR/1CVYATyko9TFGxBUqL5IvMbXSWt0T8bkGgFLqgqZBI/Uxbx5UAxLaNcCNLBpttM7wbCc1pmJOpWAsDtey68UaQMyrFgb9uxLPjqg3+nGluyKN0XUdWw0BJ0NvTFFqgzpr9J+Dh4w0Ga1qkqBNswagxdRgFPAbgHRQG5jumGWyMxrTIaRRa4AzFs0YrNMXgI4MJWnsKYFhGNMnIh/mBOPsV8CZBFjN9w8ArowxnZzDr5IcvxTaKpxJCVsoI3SWysz1UM4AqQdzlCgho1IKrK+x1mKFzisANtgEU8E7GwHDgOqxe4w9tnM166wbaA2xBMBLrTWcAGYGdCiYVUJUrMCF+7l6gklrW1RwPi8ByjuActANqhKzVWoYrFGcCFzbDgNaBrTWpncFQMcI2DfWoAiDqRCiHcYM/ZdCEKkZqfR8spj4F0CiJjv2gHL6URNoCQDaYacL6O1oFDO2eQDUFP7AKdCRdC4CRDZaNifbjA41l/uYb/SZMAFNTBGzY7sG4J2jTsJgToOzIzXF3HZqBpSOAGduXbkGEKV1OqVGqRJpRxtvwbSw5IqAiUJItwBCOT9R32FCGo3nCkAN3t0UTBRC6zDONcBeOee9pr4T+ASbnDOdc5OmtREwEEB5w8Wqgt4bOV5c7Lt9iiK8zdP/IsBbutUGX4gNwEVCqd3FUt/xYnRWt7BvPBYQjwjAGXa3ASguHVAZ/WXKlA3eZDX1wRegFsr7E2wAlB9xFbx/7MV70kFT8aqNgLL3F8nFBmA3hrn/IJHjKJOK2oj1WI4Z4FzwN/81AOhgYD6v2xbIvaZIurLC9AfvB1WLTYAoXejF1xeBL5cpBIyEbmxkZymIXwDQh1BAfOrhI1lfwtgz8tozF5T4ttf3+32AyxC6klwAgw/YVTHpoK82xYt3wLP/Bw4AAI4D7/01TLKXBj9NEz2wEuGiKpoy68S/FwCLMQAZ3gXhihaCa25vQo6RyToOz9PE6wYjJgGi1YnqZX8qMIK+TDlnargGzSv4NvFjlwXf/nfLLMrAB4O/Xl3BH0d+RIASFgDA8IYMIXgr2+cBsbDdPSwAAHjSZFmb3txETCKIxc0uWwI8rxsLJcTiVndNwyMgKljbbNN2/zcEAja2+4RgIDYN2Bu/WtAOaEodnu2dnzz/7I/Y/w/LaEcX/MdfAAAAAElFTkSuQmCC";

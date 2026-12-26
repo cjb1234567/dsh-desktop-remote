@@ -2,6 +2,11 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.7-beta.2 — 2026-12-26
+
+- 局域网上传支持加密二进制分块，减少传输量。拖入文件时会提前读取下一块，连接旧主机时仍兼容原有上传方式。
+- LAN uploads support encrypted binary chunks to reduce traffic. Drag-and-drop reads the next chunk while waiting for confirmation and remains compatible with older Hosts.
+
 ## 0.3.7-beta.1 — 2026-12-25
 
 - 工作区上传分块从 64 KiB 增至 2 MiB，60 MiB 文件的分块确认从 960 次减少至 30 次。请两端一起更新，旧客户端会拒绝新主机返回的大分块。

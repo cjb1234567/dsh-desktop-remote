@@ -9,7 +9,7 @@ const CHUNK = WORKSPACE_UPLOAD_CHUNK_BYTES
 
 /** Reuses the dedicated connection-owned uploader, never a filesystem RPC. */
 export async function uploadRemoteFile(client: Pick<RemoteClientCore, 'rpc'> & Partial<Pick<RemoteClientCore, 'getStats'>>, sessionId: string,
-  localPath: string, name: string, signal: AbortSignal, assertCurrent: () => void) {
+  localPath: string, name: string, signal: AbortSignal, assertCurrent: () => void, binaryUpload = false) {
   const uploadId = randomUUID()
   const scope = { sessionId, uploadId }
   let file: FileHandle | undefined
@@ -20,9 +20,9 @@ export async function uploadRemoteFile(client: Pick<RemoteClientCore, 'rpc'> & P
     signal.throwIfAborted(); assertCurrent()
     if (totalBytes > workspaceUploadMaxBytes(client.getStats?.().mode)) throw new Error('UPLOAD_TRANSPORT_LIMIT')
   }
-  const call = async (method: string, params: object) => {
+  const call = async (method: string, params: object, bytes?: Uint8Array) => {
     check()
-    const result = await client.rpc(method, params, signal)
+    const result = bytes ? await client.rpc(method, params, signal, { lanUploadBytes: bytes }) : await client.rpc(method, params, signal)
     check()
     return result
   }
@@ -44,8 +44,12 @@ export async function uploadRemoteFile(client: Pick<RemoteClientCore, 'rpc'> & P
       const read = await file.read(buffer, 0, buffer.length, offset)
       if (!read.bytesRead) throw new Error('LOCAL_UPLOAD_FILE_CHANGED')
       const next = offset + read.bytesRead
-      z.object({ uploadId: z.literal(uploadId), receivedBytes: z.literal(next) }).parse(
-        await call('workspace.upload.chunk', { ...scope, offset, data: buffer.subarray(0, read.bytesRead).toString('base64') }))
+      const data = buffer.subarray(0, read.bytesRead)
+      const header = { ...scope, offset }
+      const ack = binaryUpload && client.getStats?.().mode === 'LAN'
+        ? await call('workspace.upload.chunk', header, data)
+        : await call('workspace.upload.chunk', { ...header, data: data.toString('base64') })
+      z.object({ uploadId: z.literal(uploadId), receivedBytes: z.literal(next) }).parse(ack)
       offset = next
     }
     const after = await file.stat()

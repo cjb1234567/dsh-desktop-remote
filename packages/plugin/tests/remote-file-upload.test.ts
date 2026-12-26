@@ -66,6 +66,21 @@ it('uploads pure and mixed image drops through the remote workspace transfer', a
   expect(uploaded).toEqual(['photo.png'])
 })
 
+it('prepares one slice ahead but never sends it after a rejected acknowledgement', async () => {
+  const file = new File(['abcdefghi'], 'small.txt')
+  const slices = vi.spyOn(file, 'slice')
+  const methods: string[] = []
+  const control = async <T,>(method: string, payload: unknown) => {
+    methods.push(method)
+    const { params } = payload as { params: { uploadId: string } }
+    if (method === 'workspace.upload.open') return { uploadId: params.uploadId, chunkBytes: 3 } as T
+    return { uploadId: params.uploadId, receivedBytes: 1 } as T
+  }
+  await expect(uploadDroppedFile(file, 'session', 'selection', control, () => {}, () => {})).rejects.toThrow('INVALID_ACK')
+  expect(slices.mock.calls).toEqual([[0, 3], [3, 6]])
+  expect(methods).toEqual(['workspace.upload.open', 'workspace.upload.chunk', 'workspace.upload.abort'])
+})
+
 describe('Remote upload tool transfer and receipts', () => {
   it('uses bounded large chunks for a 60 MiB LAN file instead of 960 round trips', async () => {
     const root = await mkdtemp(join(tmpdir(), 'remote-upload-throughput-'))

@@ -1,5 +1,6 @@
 import { LanHostListener } from './lan-host.js'
 import { WorkspaceUploadHost } from './workspace-upload.js'
+import { LAN_UPLOAD_CAPABILITY } from '@dsh-remote/protocol'
 import { workspaceUploadRootResolver } from './workspace-upload-authority.js'
 import { LoopbackHost } from './loopback-host.js'
 import { TerminalPolicy } from './terminal-policy.js'
@@ -135,7 +136,7 @@ export class HostPluginRuntime {
         this.logger,
         fileViewer,
         harnessRemote,
-        () => this.hostCapabilities(),
+        () => context.transportMode?.() === 'LAN' ? [...this.hostCapabilities(), LAN_UPLOAD_CAPABILITY] : this.hostCapabilities(),
         codex,
         cursor,
         // Handles and their lifetime belong to this connection; only policy is shared.

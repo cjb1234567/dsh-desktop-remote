@@ -53,7 +53,7 @@ async function setup(uploadRoot?: string) {
     }, (event, data) => send(createEvent(event, data)))
     return new RpcRouter(128, logger, undefined, bridge, () => business.capabilities(),
       undefined, undefined, undefined, undefined, undefined, uploadRoot === undefined ? undefined
-        : new WorkspaceUploadHost(async id => id === 'remote-session' ? uploadRoot : undefined))
+        : new WorkspaceUploadHost(async id => id === 'remote-session' ? uploadRoot : undefined, undefined, context.transportMode))
   }, logger)
   cleanups.push(() => controller.close())
   const lan = { ...resolveConfig({ lan: { accessToken: 'runtime-test-token' } }, {}).lan,
@@ -93,9 +93,10 @@ describe('LAN runtime authenticated selection and recovery', () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-drop-'))
     cleanups.push(() => rm(root, { recursive: true, force: true }))
     const s = await setup(root)
-    s.business.capabilities.mockReturnValue(['harness.remote.v1', 'workspace.upload.v1'])
+    s.business.capabilities.mockReturnValue(['harness.remote.v1', 'workspace.upload.v1', 'workspace.upload.binary.v1'])
     const status = await s.runtime.setMode('remote', s.configuredId)
     const selection = status.uploadSelection as string
+    expect(status.remoteFeatures).toMatchObject({ binaryUpload: true })
     const signal = AbortSignal.timeout(30_000)
     const control = async <T,>(endpoint: string, payload: unknown) => {
       const value = unwrapControlResult(await s.runtime.handleControl(endpoint, payload, signal), 'failed')

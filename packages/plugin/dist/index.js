@@ -97332,6 +97332,42 @@ function decodeMessage(data2) {
   const text = typeof data2 === "string" ? data2 : new TextDecoder().decode(data2);
   return parseRemoteMessage(JSON.parse(text));
 }
+var LAN_UPLOAD_CAPABILITY = "workspace.upload.binary.v1";
+var LAN_UPLOAD_MAX_CHUNK = 2 * 1024 * 1024;
+var uploadMagic = 1146441777;
+var uploadHeader = external_exports2.object({
+  id: external_exports2.string().min(1).max(128),
+  timestamp: external_exports2.number().int().positive(),
+  sessionId: external_exports2.string().min(1).max(512),
+  uploadId: external_exports2.string().uuid(),
+  offset: external_exports2.number().int().nonnegative().max(1024 * 1024 * 1024)
+}).strict();
+function encodeLanUpload(request, bytes) {
+  if (request.type !== "rpc.request" || request.payload.method !== "workspace.upload.chunk" || !bytes.length || bytes.length > LAN_UPLOAD_MAX_CHUNK)
+    throw new Error("Invalid LAN upload");
+  const { id: id6, timestamp } = request;
+  const params = uploadHeader.omit({ id: true, timestamp: true }).parse(request.payload.params);
+  const header2 = new TextEncoder().encode(JSON.stringify({ id: id6, timestamp, ...params }));
+  if (header2.length > 4096)
+    throw new Error("Oversized LAN upload header");
+  const wire = new Uint8Array(8 + header2.length + bytes.length);
+  const view = new DataView(wire.buffer);
+  view.setUint32(0, uploadMagic);
+  view.setUint32(4, header2.length);
+  wire.set(header2, 8);
+  wire.set(bytes, 8 + header2.length);
+  return wire;
+}
+function decodeLanRequest(wire) {
+  const view = new DataView(wire.buffer, wire.byteOffset, wire.byteLength);
+  if (wire.length < 8 || view.getUint32(0) !== uploadMagic)
+    return decodeMessage(wire);
+  const end = 8 + view.getUint32(4);
+  if (end > 4104 || end >= wire.length || wire.length - end > LAN_UPLOAD_MAX_CHUNK)
+    throw new Error("Invalid LAN upload size");
+  const { id: id6, timestamp, ...params } = uploadHeader.parse(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(wire.subarray(8, end))));
+  return { ...createRpcRequest("workspace.upload.chunk", { ...params, data: wire.subarray(end) }, id6), timestamp };
+}
 var SecureMessageCodec = class {
   nextMessageId = 1;
   assemblies = /* @__PURE__ */ new Map();
@@ -98385,7 +98421,10 @@ var RemoteClientCore = class {
       this.pending.set(request.id, pending);
     });
     try {
-      const send = this.transport.send(encodeMessage(request));
+      const bytes = typeof options === "object" ? options.lanUploadBytes : void 0;
+      if (bytes && this.getStats().mode !== "LAN")
+        throw new Error("LAN upload transport changed");
+      const send = this.transport.send(bytes ? encodeLanUpload(request, bytes) : encodeMessage(request));
       void send.catch((error123) => {
         this.rejectPending(request.id, transportSendError(error123));
       });
@@ -102199,6 +102238,7 @@ async function probeRemoteHostFeatures(client, clientVersion) {
   return {
     commandList: remoteGateway,
     workspaceUpload: capabilities.has("workspace.upload.v1"),
+    ...capabilities.has("workspace.upload.v1") && capabilities.has(LAN_UPLOAD_CAPABILITY) && client.getStats().mode === "LAN" ? { binaryUpload: true } : {},
     fileViewer: capabilities.has("fileviewer.read.v1"),
     terminal,
     remoteGateway,
@@ -109778,6 +109818,7 @@ var WORKSPACE_UPLOAD_CHUNK = WORKSPACE_UPLOAD_CHUNK_BYTES;
 var scope2 = external_exports2.object({ sessionId: external_exports2.string().min(1).max(512), uploadId: external_exports2.string().uuid() }).strict();
 var openParams = scope2.extend({ name: external_exports2.string().min(1), totalBytes: external_exports2.number().int().min(0).max(workspaceUploadMaxBytes("LAN")) }).strict();
 var chunkParams = scope2.extend({ offset: external_exports2.number().int().min(0), data: external_exports2.string().min(1).max(Math.ceil(WORKSPACE_UPLOAD_CHUNK / 3) * 4) }).strict();
+var binaryParams = chunkParams.extend({ data: external_exports2.instanceof(Uint8Array) });
 var uploadRequests = {
   "workspace.upload.open": openParams,
   "workspace.upload.chunk": chunkParams,
@@ -109865,10 +109906,11 @@ var WorkspaceUploadHost = class {
     return { uploadId: p.uploadId, chunkBytes: WORKSPACE_UPLOAD_CHUNK };
   }
   async append(input5) {
-    const p = chunkParams.parse(input5);
+    const binary = this.transportMode() === "LAN" && input5?.data instanceof Uint8Array;
+    const p = binary ? binaryParams.parse(input5) : chunkParams.parse(input5);
     const upload = this.requireUpload(p);
-    const data2 = Buffer.from(p.data, "base64");
-    if (!data2.length || data2.length > WORKSPACE_UPLOAD_CHUNK || data2.toString("base64") !== p.data || p.offset !== upload.received || upload.received + data2.length > upload.totalBytes) throw failure4("UPLOAD_INVALID_CHUNK");
+    const data2 = typeof p.data === "string" ? Buffer.from(p.data, "base64") : Buffer.from(p.data.buffer, p.data.byteOffset, p.data.byteLength);
+    if (!data2.length || data2.length > WORKSPACE_UPLOAD_CHUNK || typeof p.data === "string" && data2.toString("base64") !== p.data || p.offset !== upload.received || upload.received + data2.length > upload.totalBytes) throw failure4("UPLOAD_INVALID_CHUNK");
     await this.validateRoot(upload);
     let written = 0;
     while (written < data2.length) {
@@ -109988,7 +110030,17 @@ var ClientControl = class {
         const method = endpoint;
         const request = uploadRequests[method].safeParse(params);
         if (!request.success) throw new ClientModeError("INVALID_MESSAGE", "Invalid upload request.");
-        const result = await remote.client.rpc(method, request.data, signal);
+        const binary = remote.features.binaryUpload && remote.client.getStats().mode === "LAN";
+        let result;
+        if (binary && method === "workspace.upload.chunk" && "data" in request.data) {
+          const { data: data2, ...header2 } = request.data;
+          if (typeof data2 !== "string") throw new ClientModeError("INVALID_MESSAGE", "Expected encoded upload bytes.");
+          const bytes = Buffer.from(data2, "base64");
+          if (!bytes.length || bytes.toString("base64") !== data2) throw new ClientModeError("INVALID_MESSAGE", "Invalid upload bytes.");
+          result = await remote.client.rpc(method, header2, signal, { lanUploadBytes: bytes });
+        } else {
+          result = await remote.client.rpc(method, request.data, signal);
+        }
         if (!current()) throw new ClientModeError("REMOTE_NOT_CONNECTED", "Remote workspace selection changed.");
         return ok(result);
       }
@@ -113611,7 +113663,7 @@ function normalizeThemeNamespace(namespace) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.7-beta.1";
+var PLUGIN_VERSION = "0.3.7-beta.2";
 
 // src/diagnostics.ts
 var DIAGNOSTIC_ENTRY_LIMIT = 2e3;
@@ -113900,7 +113952,7 @@ import { constants as constants2 } from "node:fs";
 import { open as open4 } from "node:fs/promises";
 import { randomUUID as randomUUID4 } from "node:crypto";
 var CHUNK = WORKSPACE_UPLOAD_CHUNK_BYTES;
-async function uploadRemoteFile(client, sessionId, localPath, name3, signal, assertCurrent) {
+async function uploadRemoteFile(client, sessionId, localPath, name3, signal, assertCurrent, binaryUpload = false) {
   const uploadId = randomUUID4();
   const scope3 = { sessionId, uploadId };
   let file3;
@@ -113912,9 +113964,9 @@ async function uploadRemoteFile(client, sessionId, localPath, name3, signal, ass
     assertCurrent();
     if (totalBytes > workspaceUploadMaxBytes(client.getStats?.().mode)) throw new Error("UPLOAD_TRANSPORT_LIMIT");
   };
-  const call = async (method, params) => {
+  const call = async (method, params, bytes) => {
     check3();
-    const result = await client.rpc(method, params, signal);
+    const result = bytes ? await client.rpc(method, params, signal, { lanUploadBytes: bytes }) : await client.rpc(method, params, signal);
     check3();
     return result;
   };
@@ -113933,9 +113985,10 @@ async function uploadRemoteFile(client, sessionId, localPath, name3, signal, ass
       const read = await file3.read(buffer2, 0, buffer2.length, offset);
       if (!read.bytesRead) throw new Error("LOCAL_UPLOAD_FILE_CHANGED");
       const next = offset + read.bytesRead;
-      external_exports2.object({ uploadId: external_exports2.literal(uploadId), receivedBytes: external_exports2.literal(next) }).parse(
-        await call("workspace.upload.chunk", { ...scope3, offset, data: buffer2.subarray(0, read.bytesRead).toString("base64") })
-      );
+      const data2 = buffer2.subarray(0, read.bytesRead);
+      const header2 = { ...scope3, offset };
+      const ack = binaryUpload && client.getStats?.().mode === "LAN" ? await call("workspace.upload.chunk", header2, data2) : await call("workspace.upload.chunk", { ...header2, data: data2.toString("base64") });
+      external_exports2.object({ uploadId: external_exports2.literal(uploadId), receivedBytes: external_exports2.literal(next) }).parse(ack);
       offset = next;
     }
     const after = await file3.stat();
@@ -114098,7 +114151,7 @@ var RemoteSessionTools = class {
           uploaderEntered = true;
           return uploadRemoteFile(remote.client, args.sessionId, args.localPath, name3, active, () => {
             if (generation !== this.generation) fail4("REMOTE_AUTHORITY_CHANGED");
-          });
+          }, remote.features.binaryUpload);
         })).then((result) => Object.assign(receipt, result), () => {
           receipt.status = uploaderEntered ? "unknown" : "rejected";
           return receipt;
@@ -126461,7 +126514,7 @@ var HostNoiseChannel = class {
     if (this.closed) return;
     const plaintext = this.incoming.decode(this.noise.decrypt(ciphertext));
     if (plaintext === void 0) return;
-    const message = decodeMessage(plaintext);
+    const message = decodeLanRequest(plaintext);
     for (const cb of this.handlers) cb(message);
   }
   onMessage(cb) {
@@ -128867,7 +128920,7 @@ var HostPluginRuntime = class {
         this.logger,
         fileViewer,
         harnessRemote,
-        () => this.hostCapabilities(),
+        () => context.transportMode?.() === "LAN" ? [...this.hostCapabilities(), LAN_UPLOAD_CAPABILITY] : this.hostCapabilities(),
         codex,
         cursor3,
         // Handles and their lifetime belong to this connection; only policy is shared.

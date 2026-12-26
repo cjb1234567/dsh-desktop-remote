@@ -362,6 +362,12 @@ Desktop 在远程对话中拖入普通文件时，按下列四个方法经本机
 - 收满才能 commit；零字节可直接 open→commit。Host flush 后以 hard-link 原子、无覆盖发布；文件、目录、符号链接均不覆盖。同名尝试 `name (1).ext` 等，最多 10,000 候选；返回 path 精确等于 `./` + 最终 name，bytes 等于声明值。
 - abort 只删除同会话的未提交上传；不存在/已提交时幂等成功，不删除发布文件。其他会话活动句柄返回 `UPLOAD_NOT_FOUND`，不能破坏原上传。
 
+### 8.1.1 LAN 可选二进制分块
+
+仅在已认证的 LAN 连接经 `harness.transport.describe` 声明 `workspace.upload.binary.v1` 且支持 `workspace.upload.v1` 时，新客户端可对 `workspace.upload.chunk` 使用二进制编码。旧端和非 LAN 仍使用上述 JSON/Base64。浏览器到本机的控制接口不变。禁止在结果未知时换编码重发。
+
+在 SecureMessageCodec 分片和 Noise 加密之前，消息为 ASCII `DUP1`、4 字节大端无符号头长度、最多 4096 字节 UTF-8 JSON 头（严格 `{id,timestamp,sessionId,uploadId,offset}`）和 1 至 2097152 字节原始数据。类型固定为 v1 `rpc.request`，方法固定为 `workspace.upload.chunk`；不可指定其他方法、路径或权限。接收端解密重组后恢复同一请求，沿用既有会话、顺序、长度、目录验证和 JSON 确认。客户端至多预读下一块，提交前检查全部确认。
+
 ### 8.2 落盘、清理与未知结果
 
 每连接最多 2 个活动上传；在可信根目录排他创建随机 `.dsh-upload-*.part`，权限 0600。根目录经 realpath 和 dev/ino 验证，写块和发布前重新解析会话 authority 及目录身份；临时文件发布/清理也检查身份，不跟随替换后的根目录或删除替换条目。Host 本地进程仍有原有权限，本协议不隔离恶意本地进程并发改目录。

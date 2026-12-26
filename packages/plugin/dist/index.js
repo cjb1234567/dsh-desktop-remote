@@ -113663,7 +113663,7 @@ function normalizeThemeNamespace(namespace) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.7-beta.2";
+var PLUGIN_VERSION = "0.3.7";
 
 // src/diagnostics.ts
 var DIAGNOSTIC_ENTRY_LIMIT = 2e3;

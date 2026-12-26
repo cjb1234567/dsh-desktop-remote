@@ -40,7 +40,7 @@ Earlier plugin names are not aliases: remove any earlier installation through it
 
 ## Release channels
 
-`0.3.7-beta.2` supports encrypted binary LAN uploads and reads ahead one chunk. Install this **`beta`** on both computers to enable binary transfer. The stable **`latest`** release remains `0.3.5`. `0.2.x` plugins are not interoperable with `0.3.x` releases.
+`0.3.7` is the stable npm **`latest`** release. Update the client first, then the Host, to enable encrypted binary LAN uploads. Use **`beta`** for prereleases. `0.2.x` plugins are not interoperable with `0.3.x` releases.
 
 ## Features
 

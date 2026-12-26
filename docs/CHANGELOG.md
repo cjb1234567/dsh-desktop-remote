@@ -2,6 +2,12 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.7 — 2026-12-26
+
+- 正式版：修复远程对话中单独拖入图片时的上传失败。文件保存到远程工作区后，草稿会插入对应的 `@` 引用。
+- 工作区上传使用 2 MiB 分块。两端升级后，局域网传输使用加密二进制分块，拖放时会预读下一块。请先更新客户端，再更新主机，避免旧客户端拒绝大分块。
+- Stable release: image-only drops now upload to the remote workspace and insert `@` references after saving. Uploads use 2 MiB chunks, encrypted binary LAN transfer and one-chunk read-ahead for drops. Update the client first, then the Host, as older clients may reject larger chunks.
+
 ## 0.3.7-beta.2 — 2026-12-26
 
 - 局域网上传支持加密二进制分块，减少传输量。拖入文件时会提前读取下一块，连接旧主机时仍兼容原有上传方式。

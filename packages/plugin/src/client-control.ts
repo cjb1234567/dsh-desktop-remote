@@ -54,6 +54,7 @@ export interface ClientControlContext {
   readonly host: HostAuthorizationControl | undefined
   readonly setHostAuthorization: (enabled: boolean) => Promise<unknown>
   readonly setMode: (mode: HarnessMode, targetDeviceId?: string, signal?: AbortSignal) => Promise<Record<string, unknown>>
+  readonly retryRemote: () => boolean
 }
 
 export class ClientControl {
@@ -341,6 +342,7 @@ export class ClientControl {
         }
         return ok(await this.context.host.authorizeHostWithCode(value.code))
       }
+      if (endpoint === 'remote.retry') return ok({ triggered: this.context.retryRemote() })
       if (endpoint === 'mode.set') {
         const value = record(payload)
         if (value.mode !== 'local' && value.mode !== 'remote') throw new ClientModeError('INVALID_MESSAGE', 'Mode must be local or remote.')

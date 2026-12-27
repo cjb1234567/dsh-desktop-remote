@@ -16,6 +16,20 @@ export function createRemoteSessionHeaderAction(React: ClientReact) {
       props.statusFeed.getSnapshot,
     )
     const [busy, setBusy] = React.useState(false)
+    const recovery = status?.mode === 'remote' && !status.connected ? status.recovery : undefined
+    const retryAt = recovery?.phase === 'waiting' ? recovery.retryAt : undefined
+    const [retryBusy, setRetryBusy] = React.useState(false)
+    const [requestFailed, setRequestFailed] = React.useState(false)
+    const [, tick] = React.useState(0)
+    React.useEffect(() => {
+      setRequestFailed(false)
+      if (retryAt === undefined) return
+      const timer = window.setInterval(() => {
+        tick(n => n + 1)
+        if (Date.now() >= retryAt) window.clearInterval(timer)
+      }, 1000)
+      return () => window.clearInterval(timer)
+    }, [retryAt, recovery?.phase, status?.target?.deviceId])
     const [routeOpen, setRouteOpen] = React.useState(false)
     const [hostReference, setHostReference] = React.useState<{ label: string; platform: string; deviceId: string; invocation: string } | undefined>(undefined)
     const [rightSidebarWidth, setRightSidebarWidth] = React.useState<number | undefined>(undefined)
@@ -121,6 +135,8 @@ export function createRemoteSessionHeaderAction(React: ClientReact) {
       try {
         await props.control('mode.set', { mode: 'local' })
         window.location.reload()
+      } catch {
+        setRequestFailed(true)
       } finally {
         setBusy(false)
       }
@@ -180,6 +196,28 @@ export function createRemoteSessionHeaderAction(React: ClientReact) {
           right: `${rightSidebarWidth + 24}px`,
           maxWidth: `max(260px, calc(100vw - ${rightSidebarWidth + 320}px))`,
         }
+    if (recovery) {
+      const retry = async (): Promise<void> => {
+        setRetryBusy(true)
+        setRequestFailed(false)
+        try { await props.control('remote.retry') }
+        catch { setRequestFailed(true) }
+        finally { setRetryBusy(false) }
+      }
+      const seconds = retryAt === undefined ? 0 : Math.ceil((retryAt - Date.now()) / 1000)
+      const label = recovery.phase === 'stopped' ? t('recoveryStopped')
+        : recovery.phase === 'connecting' ? t('recoveryConnecting', { attempt: recovery.attempt })
+        : seconds > 0 ? t('recoveryWaiting', { seconds }) : t('reconnectingAction')
+      return React.createElement('div', { className: 'dshDesktopRemoteSessionHeader dshDesktopRemoteRecovery', style: headerStyle },
+        React.createElement('span', { className: 'dshDesktopRemoteSessionTarget', title: status.target?.name }, status.target?.name ?? t('host')),
+        React.createElement('span', { role: 'status', title: recovery.reason, 'aria-live': seconds > 0 ? 'off' : 'polite' }, label,
+          recovery.phase === 'stopped' && recovery.reason ? ` (${recovery.reason})` : null),
+        requestFailed ? React.createElement('span', { role: 'alert' }, t('recoveryActionFailed')) : null,
+        recovery.phase === 'waiting' ? React.createElement('button', {
+          type: 'button', className: 'dshDesktopRemoteHeaderExitLink', disabled: busy || retryBusy, onClick: () => void retry(),
+        }, t('recoveryRetry')) : null,
+        React.createElement('button', { type: 'button', className: 'dshDesktopRemoteHeaderExitLink', disabled: busy, onClick: () => void exit() }, t('recoveryExit')))
+    }
     return React.createElement('div', { className: 'dshDesktopRemoteSessionHeader', role: 'status', style: headerStyle },
       React.createElement('svg', {
         viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7,
@@ -197,6 +235,7 @@ export function createRemoteSessionHeaderAction(React: ClientReact) {
       }, React.createElement('i', { 'aria-hidden': true }), networkLabel),
       networkOnline ? React.createElement('span', { className: 'dshDesktopRemoteEncrypted' }, t('remoteLinkEncrypted')) : null,
       renderHostReference(),
+      requestFailed ? React.createElement('span', { role: 'alert' }, t('recoveryActionFailed')) : null,
       React.createElement('button', { type: 'button', className: 'dshDesktopRemoteHeaderExitLink', disabled: busy, onClick: () => void exit() }, t('exitRemote')),
       !routeOpen ? null : React.createElement('div', {
         className: 'dshDesktopRemoteRouteBackdrop',

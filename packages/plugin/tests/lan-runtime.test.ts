@@ -1,4 +1,7 @@
+import { once } from 'node:events'
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
+import { createServer, get } from 'node:http'
+import { connect, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -30,7 +33,60 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-async function setup(uploadRoot?: string) {
+// Relay only the fixture's two LAN endpoints. Keep the WebSocket open when
+// dropping replies: closing it would exercise ordinary socket loss instead.
+async function faultProxy(port: number) {
+  const sockets = new Set<Socket>()
+  function track(socket: Socket) {
+    sockets.add(socket)
+    socket.on('error', () => socket.destroy())
+    socket.once('close', () => sockets.delete(socket))
+  }
+  let upstream: Socket | undefined
+  const fault = { stallDiscovery: false, discoveries: 0, loseReplies: () => upstream!.pause() }
+  const host = '127.0.0.1'
+  const proxy = createServer((req, res) => {
+    if (req.url !== '/lan/v1/host') { res.writeHead(404).end(); return }
+    fault.discoveries++
+    if (fault.stallDiscovery) {
+      fault.stallDiscovery = false
+      return // Client must hit its own discovery deadline before retrying.
+    }
+    get({ host, port, path: '/lan/v1/host', agent: false }, reply => {
+      res.writeHead(reply.statusCode!)
+      reply.pipe(res)
+    }).on('error', () => res.destroy())
+  })
+  proxy.on('connection', track)
+  proxy.on('upgrade', (req, socket, head) => {
+    if (req.url !== '/lan/v1/connect') { socket.destroy(); return }
+    const peer = connect(port, host)
+    upstream = peer
+    track(peer)
+    peer.once('close', () => socket.destroy())
+    socket.once('close', () => peer.destroy())
+    peer.write(`GET /lan/v1/connect HTTP/1.1\r\nHost: ${host}:${port}\r\n`)
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (name !== 'host') peer.write(`${name}: ${value}\r\n`)
+    }
+    peer.write('\r\n')
+    peer.write(head)
+    socket.pipe(peer).pipe(socket)
+  })
+  proxy.listen(0, host)
+  await once(proxy, 'listening')
+  cleanups.push(async () => {
+    const closed = once(proxy, 'close')
+    proxy.close()
+    for (const socket of sockets) socket.destroy()
+    await closed
+  })
+  const address = proxy.address()
+  if (!address || typeof address === 'string') throw new Error('Missing test proxy port')
+  return { port: address.port, fault }
+}
+
+async function setup(uploadRoot?: string, withProxy = false) {
   const directory = await mkdtemp(join(tmpdir(), 'dsh-desktop-remote-runtime-'))
   cleanups.push(() => rm(directory, { recursive: true, force: true }))
   const hostStore = new IdentityStore({ directory: join(directory, 'host') })
@@ -61,11 +117,12 @@ async function setup(uploadRoot?: string) {
   const listener = new LanHostListener(lan, hostStore, controller, logger)
   cleanups.push(() => listener.close())
   await listener.start()
+  const proxy = withProxy ? await faultProxy(listener.status().port!) : undefined
   const configuredId = 'configured-navigation-id'
   const config = resolveConfig({
     deviceName: 'Client',
-    lan: { ...lan, port: listener.status().port!, hosts: [{
-      id: configuredId, name: 'Configured Host', host: '127.0.0.1', port: listener.status().port!,
+    lan: { ...lan, ...(proxy && { heartbeatIntervalMs: 100, connectTimeoutMs: 500 }), port: listener.status().port!, hosts: [{
+      id: configuredId, name: 'Configured Host', host: '127.0.0.1', port: proxy?.port ?? listener.status().port!,
       // Anchor the real Host key as an imported connection URL would.
       identityFingerprint: identityFingerprint(host.publicKey),
     }] },
@@ -83,12 +140,36 @@ async function setup(uploadRoot?: string) {
   const runtime = new ClientModeRuntime(config, clientStore, server, gateway, logger)
   cleanups.push(() => runtime.close())
   await runtime.start()
-  return { runtime, gateway, localInvoke, host, hostStore, clientStore, business, controller, listener, configuredId, accepted }
+  return { runtime, gateway, localInvoke, host, hostStore, clientStore, business, controller, listener, configuredId, accepted, fault: proxy?.fault }
 }
 
 const query = { namespace: 'session', method: 'list', args: {} }
 
 describe('LAN runtime authenticated selection and recovery', () => {
+  it.each(['silent heartbeat loss', 'stalled discovery'] as const)('restores the remote Gateway after %s', async scenario => {
+    const s = await setup(undefined, true)
+    await s.runtime.setMode('remote', s.configuredId)
+    await expect(s.gateway.invoke(query)).resolves.toBe('remote')
+    const fault = s.fault!
+    if (scenario === 'silent heartbeat loss') fault.loseReplies()
+    else {
+      fault.stallDiscovery = true
+      await s.controller.closeConnection(s.accepted[0]!, 'TRANSPORT_CLOSED')
+    }
+    await vi.waitFor(() => expect(s.runtime.status().connected).toBe(false), { interval: 10, timeout: 2000 })
+    await expect(s.gateway.invoke(query)).rejects.toMatchObject({ code: 'remote/disconnected' })
+    await vi.waitFor(() => expect(s.runtime.status()).toMatchObject({
+      connected: true, mode: 'remote', recoveryGeneration: 1, connectedHostDeviceId: s.host.deviceId,
+      connectedTargetDeviceId: s.configuredId,
+    }), { timeout: 3000 })
+    expect(fault.discoveries).toBe(scenario === 'stalled discovery' ? 3 : 2)
+    expect(s.accepted).toHaveLength(2)
+    expect(s.accepted[1]).not.toBe(s.accepted[0])
+    await expect(s.gateway.invoke(query)).resolves.toBe('remote')
+    expect(s.business.dispatch).toHaveBeenCalledTimes(2)
+    expect(s.localInvoke).not.toHaveBeenCalled()
+  })
+
   it('uploads dropped bytes to the selected session only and lists the committed, non-overwriting reference via the remote Gateway', async () => {
     const root = await mkdtemp(join(tmpdir(), 'dsh-drop-'))
     cleanups.push(() => rm(root, { recursive: true, force: true }))

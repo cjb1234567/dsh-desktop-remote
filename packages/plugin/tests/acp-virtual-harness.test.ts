@@ -29,6 +29,17 @@ function fakeAcp() {
 }
 
 describe('AcpVirtualHarness', () => {
+  it('restores an ACP workspace without implicitly creating a replacement session', async () => {
+    const client = fakeAcp()
+    const target = new AcpVirtualHarness(client, { deviceId: 'host', name: 'Host' }, 'opencode')
+    const workspace = await target.restoreWorkspace(acpCwdWorkspaceId('/workspace/repo', 'opencode'))
+    expect(workspace.path).toBe('/workspace/repo')
+    expect(client.listSessions).toHaveBeenCalledWith('/workspace/repo', 'opencode', 30)
+    expect(workspace.sessionCount).toBeGreaterThan(0)
+    expect(client.createSession).not.toHaveBeenCalled()
+    await target.close()
+  })
+
   it('recovers delayed ACP titles without stale catalog reads replacing newer metadata', async () => {
     await runScenarios(['delayed catalog', 'live rename', 'workspace refresh', 'manual rename', 'closed projection', 'retry exhausted', 'read timeout'].map(name => ({ name, run: async () => {
       vi.useFakeTimers()

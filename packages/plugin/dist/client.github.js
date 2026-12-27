@@ -246,6 +246,12 @@
     remoteNetworkRelay: "Relay",
     remoteNetworkLan: "LAN",
     remoteNetworkOffline: "Disconnected",
+    recoveryWaiting: "Retrying in {seconds}s",
+    recoveryConnecting: "Reconnecting \xB7 Attempt {attempt}",
+    recoveryStopped: "Retry stopped. Return to local and select the host again.",
+    recoveryRetry: "Retry now",
+    recoveryExit: "Return to local",
+    recoveryActionFailed: "Request failed. Try again.",
     remoteLinkEncrypted: "Noise encrypted",
     connectionRouteTitle: "Connection route",
     connectionRouteFrom: "From",
@@ -640,6 +646,12 @@
     remoteNetworkRelay: "\u4E2D\u7EE7",
     remoteNetworkLan: "\u5C40\u57DF\u7F51",
     remoteNetworkOffline: "\u5DF2\u65AD\u5F00",
+    recoveryWaiting: "{seconds} \u79D2\u540E\u91CD\u8BD5",
+    recoveryConnecting: "\u6B63\u5728\u91CD\u8FDE \xB7 \u7B2C {attempt} \u6B21",
+    recoveryStopped: "\u91CD\u8FDE\u5DF2\u505C\u6B62\uFF0C\u8BF7\u8FD4\u56DE\u672C\u5730\u540E\u91CD\u65B0\u9009\u62E9\u4E3B\u673A\u3002",
+    recoveryRetry: "\u7ACB\u5373\u91CD\u8FDE",
+    recoveryExit: "\u8FD4\u56DE\u672C\u5730",
+    recoveryActionFailed: "\u8BF7\u6C42\u5931\u8D25\uFF0C\u8BF7\u91CD\u8BD5\u3002",
     remoteLinkEncrypted: "Noise \u52A0\u5BC6",
     connectionRouteTitle: "\u8FDE\u63A5\u7EBF\u8DEF",
     connectionRouteFrom: "\u8D77\u70B9",
@@ -902,7 +914,15 @@
         props.statusFeed.subscribe,
         props.statusFeed.getSnapshot,
         props.statusFeed.getSnapshot
-      ), [busy, setBusy] = React.useState(!1), [routeOpen, setRouteOpen] = React.useState(!1), [hostReference, setHostReference] = React.useState(void 0), [rightSidebarWidth, setRightSidebarWidth] = React.useState(void 0);
+      ), [busy, setBusy] = React.useState(!1), recovery = status?.mode === "remote" && !status.connected ? status.recovery : void 0, retryAt = recovery?.phase === "waiting" ? recovery.retryAt : void 0, [retryBusy, setRetryBusy] = React.useState(!1), [requestFailed, setRequestFailed] = React.useState(!1), [, tick] = React.useState(0);
+      React.useEffect(() => {
+        if (setRequestFailed(!1), retryAt === void 0) return;
+        let timer = window.setInterval(() => {
+          tick((n) => n + 1), Date.now() >= retryAt && window.clearInterval(timer);
+        }, 1e3);
+        return () => window.clearInterval(timer);
+      }, [retryAt, recovery?.phase, status?.target?.deviceId]);
+      let [routeOpen, setRouteOpen] = React.useState(!1), [hostReference, setHostReference] = React.useState(void 0), [rightSidebarWidth, setRightSidebarWidth] = React.useState(void 0);
       React.useEffect(() => {
         let onReference = (event) => {
           let detail = event.detail;
@@ -980,6 +1000,8 @@
         setBusy(!0);
         try {
           await props.control("mode.set", { mode: "local" }), window.location.reload();
+        } catch {
+          setRequestFailed(!0);
         } finally {
           setBusy(!1);
         }
@@ -992,6 +1014,37 @@
         right: `${rightSidebarWidth + 24}px`,
         maxWidth: `max(260px, calc(100vw - ${rightSidebarWidth + 320}px))`
       };
+      if (recovery) {
+        let retry = async () => {
+          setRetryBusy(!0), setRequestFailed(!1);
+          try {
+            await props.control("remote.retry");
+          } catch {
+            setRequestFailed(!0);
+          } finally {
+            setRetryBusy(!1);
+          }
+        }, seconds = retryAt === void 0 ? 0 : Math.ceil((retryAt - Date.now()) / 1e3), label = recovery.phase === "stopped" ? t("recoveryStopped") : recovery.phase === "connecting" ? t("recoveryConnecting", { attempt: recovery.attempt }) : seconds > 0 ? t("recoveryWaiting", { seconds }) : t("reconnectingAction");
+        return React.createElement(
+          "div",
+          { className: "dshDesktopRemoteSessionHeader dshDesktopRemoteRecovery", style: headerStyle },
+          React.createElement("span", { className: "dshDesktopRemoteSessionTarget", title: status.target?.name }, status.target?.name ?? t("host")),
+          React.createElement(
+            "span",
+            { role: "status", title: recovery.reason, "aria-live": seconds > 0 ? "off" : "polite" },
+            label,
+            recovery.phase === "stopped" && recovery.reason ? ` (${recovery.reason})` : null
+          ),
+          requestFailed ? React.createElement("span", { role: "alert" }, t("recoveryActionFailed")) : null,
+          recovery.phase === "waiting" ? React.createElement("button", {
+            type: "button",
+            className: "dshDesktopRemoteHeaderExitLink",
+            disabled: busy || retryBusy,
+            onClick: () => void retry()
+          }, t("recoveryRetry")) : null,
+          React.createElement("button", { type: "button", className: "dshDesktopRemoteHeaderExitLink", disabled: busy, onClick: () => void exit() }, t("recoveryExit"))
+        );
+      }
       return React.createElement(
         "div",
         { className: "dshDesktopRemoteSessionHeader", role: "status", style: headerStyle },
@@ -1016,6 +1069,7 @@
         }, React.createElement("i", { "aria-hidden": !0 }), networkLabel),
         networkOnline ? React.createElement("span", { className: "dshDesktopRemoteEncrypted" }, t("remoteLinkEncrypted")) : null,
         renderHostReference(),
+        requestFailed ? React.createElement("span", { role: "alert" }, t("recoveryActionFailed")) : null,
         React.createElement("button", { type: "button", className: "dshDesktopRemoteHeaderExitLink", disabled: busy, onClick: () => void exit() }, t("exitRemote")),
         routeOpen ? React.createElement("div", {
           className: "dshDesktopRemoteRouteBackdrop",
@@ -2252,6 +2306,7 @@
       // session, the caption menus) opt out of that region the same way.
       '.dshDesktopRemoteSessionHeader{position:fixed;z-index:25;-webkit-app-region:no-drag;top:12px;left:50%;transform:translateX(-50%);max-width:calc(100vw - 360px);height:28px;display:inline-flex;align-items:center;gap:7px;color:var(--dsw-alias-label-secondary);font-size:12px;white-space:nowrap}.dshDesktopRemoteSessionHeader>svg{width:15px;height:15px;flex:0 0 auto}.dshDesktopRemoteSessionTarget{min-width:0;max-width:260px;overflow:hidden;text-overflow:ellipsis}.dshDesktopRemoteNetwork{flex:0 0 auto;border:0;background:transparent;color:inherit;font:inherit;padding:3px 2px;display:inline-flex;align-items:center;gap:5px;cursor:pointer}.dshDesktopRemoteNetwork:hover:not(:disabled){color:var(--dsw-alias-label-primary);text-decoration:underline}.dshDesktopRemoteNetwork:disabled{cursor:default}.dshDesktopRemoteNetwork>i{width:6px;height:6px;border-radius:50%;background:var(--dsw-alias-label-tertiary)}.dshDesktopRemoteNetwork.isOnline>i{background:var(--dsw-alias-state-success-primary)}.dshDesktopRemoteNetwork.isOffline{color:var(--dsw-alias-state-error-primary)}.dshDesktopRemoteNetwork.isOffline>i{background:currentColor}.dshDesktopRemoteEncrypted{flex:0 0 auto;color:var(--dsw-alias-label-tertiary)}.dshDesktopRemoteHeaderExitLink{flex:0 0 auto;border:0;background:transparent;color:var(--dsw-alias-label-secondary);padding:3px 2px;font:inherit;text-decoration:none;cursor:pointer}.dshDesktopRemoteHeaderExitLink:hover{text-decoration:underline;color:var(--dsw-alias-label-primary)}.dshDesktopRemoteHeaderExitLink:disabled{opacity:.45;cursor:default;text-decoration:none}.dshDesktopRemoteNetwork:focus-visible,.dshDesktopRemoteHeaderExitLink:focus-visible,.dshDesktopRemoteRoutePanel>header button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}.dshDesktopRemoteRouteBackdrop{position:fixed;inset:0;z-index:26;-webkit-app-region:no-drag}.dshDesktopRemoteRoutePanel{box-sizing:border-box;position:absolute;top:48px;right:28px;width:min(680px,calc(100vw - 32px));max-height:calc(100vh - 72px);overflow:auto;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:16px;white-space:normal}.dshDesktopRemoteRoutePanel>header{position:sticky;top:-16px;z-index:1;display:flex;align-items:center;justify-content:space-between;margin:-16px -16px 0;padding:16px;background:var(--dsw-alias-bg-layer-1)}.dshDesktopRemoteRoutePanel>header strong{font-size:14px}.dshDesktopRemoteRoutePanel>header button{width:28px;height:28px;border:0;border-radius:7px;background:transparent;color:inherit;font-size:20px;cursor:pointer}.dshDesktopRemoteRoutePanel>header button:hover{background:var(--dsw-alias-interactive-bg-hover)}.dshDesktopRemoteRoutePanel ol{display:flex;align-items:stretch;margin:12px 0 0;padding:0 0 16px;border-bottom:1px solid var(--dsw-alias-border-l2);list-style:none}.dshDesktopRemoteRoutePanel li{position:relative;min-width:0;flex:1;display:flex;flex-direction:column;gap:4px;padding-right:20px}.dshDesktopRemoteRoutePanel li:not(:last-child)::after{content:"\u2192";position:absolute;right:7px;top:21px;color:var(--dsw-alias-label-tertiary)}.dshDesktopRemoteRoutePanel li small{color:var(--dsw-alias-label-tertiary)}.dshDesktopRemoteRoutePanel li strong,.dshDesktopRemoteRoutePanel li span{overflow:hidden;text-overflow:ellipsis}.dshDesktopRemoteRoutePanel li strong{font-size:13px}.dshDesktopRemoteRoutePanel li span{color:var(--dsw-alias-label-secondary);font-size:11px}.dshDesktopRemoteRouteSection{padding-top:16px}.dshDesktopRemoteRouteSection h3{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}.dshDesktopRemoteRouteSection dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px;margin:0}.dshDesktopRemoteRouteSection dl>div{min-width:0;display:grid;grid-template-columns:minmax(104px,auto) minmax(0,1fr);gap:10px;padding:7px 0;border-bottom:1px solid var(--dsw-alias-border-l2);font-size:12px;line-height:1.45}.dshDesktopRemoteRouteSection dt{color:var(--dsw-alias-label-tertiary)}.dshDesktopRemoteRouteSection dd{min-width:0;margin:0;text-align:right;overflow-wrap:anywhere}.dshDesktopRemoteRouteSection dd.isMono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px}.dshDesktopRemoteRoutePanel>p{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.5}@media(max-width:620px){.dshDesktopRemoteSessionHeader{top:8px;max-width:calc(100vw - 112px)}.dshDesktopRemoteSessionHeader>svg{display:none}.dshDesktopRemoteSessionTarget{max-width:130px}.dshDesktopRemoteEncrypted{display:none}.dshDesktopRemoteRoutePanel{top:42px;right:12px;max-height:calc(100vh - 56px)}.dshDesktopRemoteRoutePanel ol{flex-direction:column;gap:18px}.dshDesktopRemoteRoutePanel li:not(:last-child)::after{content:"\u2193";top:auto;right:auto;bottom:-16px;left:3px}.dshDesktopRemoteRouteSection dl{grid-template-columns:1fr}.dshDesktopRemoteRouteSection dl>div{grid-template-columns:1fr;gap:2px}.dshDesktopRemoteRouteSection dd{text-align:left}}',
       ".dshDesktopRemoteSessionHeader{left:auto;right:148px;transform:none;max-width:calc(100vw - 420px)}@media(max-width:760px){.dshDesktopRemoteSessionHeader{left:auto;right:104px;transform:none;max-width:calc(100vw - 124px)}}",
+      ".dshDesktopRemoteSessionHeader.dshDesktopRemoteRecovery{top:48px;right:16px;box-sizing:border-box;max-width:calc(100vw - 32px);height:auto;flex-wrap:wrap;white-space:normal;overflow-wrap:anywhere;padding:6px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary)}.dshDesktopRemoteRecovery .dshDesktopRemoteSessionTarget{white-space:nowrap}.dshDesktopRemoteRecovery [role=status]{color:var(--dsw-alias-state-warn-label)}.dshDesktopRemoteRecovery .dshDesktopRemoteHeaderExitLink{color:var(--dsw-alias-brand-primary)}",
       ".dshDesktopRemoteHostReferencePanel{position:fixed;z-index:2147483000;top:56px;right:20px;bottom:auto;width:min(380px,calc(100vw - 40px));box-sizing:border-box;padding:16px;color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;box-shadow:0 12px 36px var(--dsw-alias-shadow-l2);}.dshDesktopRemoteHostReferencePanel header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.dshDesktopRemoteHostReferencePanel header button{border:0;background:transparent;color:inherit;font-size:20px;cursor:pointer}.dshDesktopRemoteHostReferencePanel dl{margin:0}.dshDesktopRemoteHostReferencePanel dl>div{display:grid;grid-template-columns:80px minmax(0,1fr);gap:12px;padding:8px 0;border-bottom:1px solid var(--dsw-alias-border-l2)}.dshDesktopRemoteHostReferencePanel dt{color:var(--dsw-alias-label-tertiary)}.dshDesktopRemoteHostReferencePanel dd{margin:0;overflow-wrap:anywhere}.dshDesktopRemoteHostReferencePanel .isMono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}",
       ".dshDesktopRemoteModeButton:focus-visible,.dshDesktopRemotePage button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}",
       ".dshDesktopRemotePage{width:min(1040px,100%);max-height:min(760px,calc(100vh - 40px));display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);border-radius:14px;overflow:hidden;animation:dshDesktopRemotePageIn .18s cubic-bezier(.25,1,.5,1);-webkit-app-region:no-drag}",
@@ -2341,7 +2396,7 @@
   }
 
   // src/version.ts
-  var PLUGIN_VERSION = "0.3.7";
+  var PLUGIN_VERSION = "0.3.8-beta.1";
 
   // src/client/icons.ts
   var deepSeekWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAACVBMVEUAAADy8vXx8fUsA3vyAAAAAXRSTlMAQObYZgAAAOxJREFUWMPtlsEOwyAMQxP+/6OnTZMGxHGcot3wDYgfhkJbs6urprzveGtu9d1NgEdto8w93GuA7zPS2RFg7ynsCOAokbtAmLr2YaeKgJ6fxpT8jCAC0qSqPyNoO5DXdvyouj4ClFAdYaDxK09uiBDCIYBf6CxLesnR0uF2pG+JmhCqrUb0AOvjjoQaYDTCEAAgMg5grhAeAQIB+/M15IcKlnUIp4CkTCd0AKb4zVsRSJVGYEVzT0agK107IMGMEurvromEpaX4wzk/IKw378kq4LafED6Oowxfk7AP2q8W16EdM3p29Eyvrv6vF0WIBfBziKyCAAAAAElFTkSuQmCC", gptWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEX////v7+++wMf////s7O3k5OTExcrX2Ny6vMTv8PPW19yXmqRqboJmaHd3eoaqrLPs7fGMjpfb3eKlpq1eYXOxs7pWWWd+gY5HSVdRVGVub3k+QU74+Pg4OkcvMT1ISlUoKjUiIy4fICueoKkaGyUSFB21Bp+qAAAAAXRSTlMAQObYZgAABChJREFUWMPtl916qjoQhlsdEwIECEgMYCBxx/u/xT1DrFUL1LO1DtY8LSLJvPnmB4gfH//sr7TPDfvdebf/xXZbkE/4zZ0MVhGHd9zJDsv+7F3//Z69tT5wljAu3tXw+TIlzXKJlhflYmJ+5uF5WpWhb54X+C/zZCmT2wJA4dJZwus0UYjIGqWyMhVbEp4yKNRRqlv0opW5PJLJ4rFJXvP4JKDRMqturBZjkMVJFYjR6iHQDQDI4+k2k51wZbWrqwp4mR/1CVYATyko9TFGxBUqL5IvMbXSWt0T8bkGgFLqgqZBI/Uxbx5UAxLaNcCNLBpttM7wbCc1pmJOpWAsDtey68UaQMyrFgb9uxLPjqg3+nGluyKN0XUdWw0BJ0NvTFFqgzpr9J+Dh4w0Ga1qkqBNswagxdRgFPAbgHRQG5jumGWyMxrTIaRRa4AzFs0YrNMXgI4MJWnsKYFhGNMnIh/mBOPsV8CZBFjN9w8ArowxnZzDr5IcvxTaKpxJCVsoI3SWysz1UM4AqQdzlCgho1IKrK+x1mKFzisANtgEU8E7GwHDgOqxe4w9tnM166wbaA2xBMBLrTWcAGYGdCiYVUJUrMCF+7l6gklrW1RwPi8ByjuActANqhKzVWoYrFGcCFzbDgNaBrTWpncFQMcI2DfWoAiDqRCiHcYM/ZdCEKkZqfR8spj4F0CiJjv2gHL6URNoCQDaYacL6O1oFDO2eQDUFP7AKdCRdC4CRDZaNifbjA41l/uYb/SZMAFNTBGzY7sG4J2jTsJgToOzIzXF3HZqBpSOAGduXbkGEKV1OqVGqRJpRxtvwbSw5IqAiUJItwBCOT9R32FCGo3nCkAN3t0UTBRC6zDONcBeOee9pr4T+ASbnDOdc5OmtREwEEB5w8Wqgt4bOV5c7Lt9iiK8zdP/IsBbutUGX4gNwEVCqd3FUt/xYnRWt7BvPBYQjwjAGXa3ASguHVAZ/WXKlA3eZDX1wRegFsr7E2wAlB9xFbx/7MV70kFT8aqNgLL3F8nFBmA3hrn/IJHjKJOK2oj1WI4Z4FzwN/81AOhgYD6v2xbIvaZIurLC9AfvB1WLTYAoXejF1xeBL5cpBIyEbmxkZymIXwDQh1BAfOrhI1lfwtgz8tozF5T4ttf3+32AyxC6klwAgw/YVTHpoK82xYt3wLP/Bw4AAI4D7/01TLKXBj9NEz2wEuGiKpoy68S/FwCLMQAZ3gXhihaCa25vQo6RyToOz9PE6wYjJgGi1YnqZX8qMIK+TDlnargGzSv4NvFjlwXf/nfLLMrAB4O/Xl3BH0d+RIASFgDA8IYMIXgr2+cBsbDdPSwAAHjSZFmb3txETCKIxc0uWwI8rxsLJcTiVndNwyMgKljbbNN2/zcEAja2+4RgIDYN2Bu/WtAOaEodnu2dnzz/7I/Y/w/LaEcX/MdfAAAAAElFTkSuQmCC";
@@ -3969,6 +4024,12 @@
             unsubscribe(), document.documentElement.classList.remove("dshDesktopRemoteBrowserUnavailable");
           };
         }, "dsh-desktop-remote: hide local browser entry in remote mode"), ctx.effect(() => subscribeRemoteRecovery(statusFeed, () => ctx.connection.reconnect?.()), "dsh-desktop-remote: carrier recovery"), ctx.effect(() => {
+          let online = () => {
+            let status = statusFeed.getSnapshot();
+            status?.mode !== "remote" || status.connected || status.recovery?.phase !== "waiting" || control("remote.retry").catch(() => browserDiagnostics.record("browser.plugin", "warn", "Online retry request failed"));
+          };
+          return window.addEventListener("online", online), () => window.removeEventListener("online", online);
+        }, "dsh-desktop-remote: resume waiting retry when online"), ctx.effect(() => {
           let disposed = !1, unsubscribeWorkspaces, unsubscribeSessions, selection, opening = !1, reconcile = () => {
             if (disposed || opening || selection === void 0) return;
             let pending = selection, workspaceSnapshot = ctx.workspaces.list.getSnapshot();

@@ -148,17 +148,29 @@ export class AcpVirtualHarness implements RemoteTypertGatewayTarget {
     return this.backend === "claude" ? "Claude" : this.backend === "pi" ? "Pi" : this.backend === "opencode" ? "OpenCode" : this.backend === "antigravity" ? "Antigravity" : "Cursor"
   }
 
-  async selectWorkspace(workspaceId: string): Promise<AcpVirtualWorkspaceView> {
+  async selectWorkspace(workspaceId: string, options: { ensureSession?: boolean } = {}): Promise<AcpVirtualWorkspaceView> {
     const workspace = this.workspaceById.get(workspaceId) ?? recreateWorkspaceFromId(workspaceId, this.backend)
-    if (workspace === undefined) throw new Error(`The selected ${this.backendLabel()} workspace is no longer available.`)
+    if (workspace === undefined) throw Object.assign(new Error(`The selected ${this.backendLabel()} workspace is no longer available.`), { code: 'WORKSPACE_NOT_FOUND' })
     this.workspaceById.set(workspace.workspaceId, workspace)
     this.selectedWorkspaceId = workspace.workspaceId
     await this.discoverAndAttachSessions(workspace)
-    if (workspace.sessionIds.length === 0) {
+    if (options.ensureSession !== false && workspace.sessionIds.length === 0) {
       await this.ensureInitialSession(workspace)
     }
     this.publishWorkspaceBaseline()
     return this.workspaceById.get(workspace.workspaceId) ?? workspace
+  }
+
+  async restoreWorkspace(workspaceId: string): Promise<AcpVirtualWorkspaceView> {
+    const workspace = this.workspaceById.get(workspaceId) ?? recreateWorkspaceFromId(workspaceId, this.backend)
+    if (workspace === undefined) throw Object.assign(new Error(`The selected ${this.backendLabel()} workspace is no longer available.`), { code: 'WORKSPACE_NOT_FOUND' })
+    if (this.backend !== 'cursor' && workspace.sessionIds.length === 0) {
+      const known = [...this.sessions.values()].some(session => session.cwd === workspace.path)
+      if (!known && this.client.listSessions === undefined) {
+        throw new Error(`The selected ${this.backendLabel()} workspace could not be verified.`)
+      }
+    }
+    return this.selectWorkspace(workspaceId, { ensureSession: false })
   }
 
   async selectOrCreateWorkspace(path: string): Promise<AcpVirtualWorkspaceView> {

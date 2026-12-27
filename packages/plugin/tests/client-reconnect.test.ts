@@ -118,6 +118,35 @@ it('recovers the selected Host with bounded backoff and fresh reads without repl
   expect(f.runtime.status()).toMatchObject({ connected: true, recoveryGeneration: 2 })
 })
 
+it('retries heartbeat and connection deadlines and wakes only an existing waiting retry', async () => {
+  await runScenarios(['HEARTBEAT_TIMEOUT', 'CONNECTION_TIMEOUT', 'HANDSHAKE_TIMEOUT'].map(code => ({
+    name: code,
+    run: async () => {
+      const f = await fixture()
+      f.remotes[0]!.carrier.drop(Object.assign(new Error('transient'), { code }))
+      expect(f.runtime.status()).toMatchObject({ recovery: { phase: 'waiting', attempt: 1, reason: code } })
+      const waiting = await f.runtime.handleControl('remote.retry', {}, new AbortController().signal)
+      expect(waiting).toMatchObject({ ok: true, value: { triggered: true } })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(f.runtime.status()).toMatchObject({ connected: true, recoveryGeneration: 1 })
+      expect(f.runtime.status()).not.toHaveProperty('recovery')
+      const tooLate = await f.runtime.handleControl('remote.retry', {}, new AbortController().signal)
+      expect(tooLate).toMatchObject({ ok: true, value: { triggered: false } })
+    },
+  })), cleanup)
+})
+
+it('keeps terminal auth/identity failures stopped until the user returns local', async () => {
+  const f = await fixture()
+  f.remotes[0]!.carrier.drop(Object.assign(new Error('replaced'), { code: 'CONNECTION_REPLACED' }))
+  expect(f.runtime.status()).toMatchObject({ recovery: { phase: 'stopped', reason: 'CONNECTION_REPLACED' } })
+  await expect(f.runtime.handleControl('remote.retry', {}, new AbortController().signal))
+    .resolves.toMatchObject({ ok: true, value: { triggered: false } })
+  expect(f.connect).toHaveBeenCalledTimes(1)
+  await f.runtime.setMode('local')
+  expect(f.runtime.status()).not.toHaveProperty('recovery')
+})
+
 it('stops timers and retires late candidates on exit, shutdown and Host replacement', async () => {
   await runScenarios((['exit', 'shutdown', 'switch'] as const).flatMap(action =>
     (['waiting', 'connecting'] as const).map(phase => ({ name: `${action}: ${phase}`, run: async () => {
@@ -159,7 +188,8 @@ it('does not reclaim replaced identities, revoked membership, rejected encryptio
       f.remotes[0]!.carrier.drop(phase === 'drop' ? failure : undefined)
       await vi.advanceTimersByTimeAsync(5000)
       expect(f.connect).toHaveBeenCalledTimes(phase === 'retry' && code !== 'disabled' ? 2 : 1)
-      expect(f.runtime.status()).toMatchObject({ mode: 'remote', connected: false, recoveryGeneration: 0 })
+      expect(f.runtime.status()).toMatchObject({ mode: 'remote', connected: false, recoveryGeneration: 0,
+        recovery: { phase: 'stopped', reason: code === 'disabled' ? 'DISABLED' : code } })
       expect(f.localInvoke).not.toHaveBeenCalled()
     } }))), cleanup)
 })

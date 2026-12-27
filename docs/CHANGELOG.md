@@ -8,6 +8,15 @@
 - 工作区上传使用 2 MiB 分块。两端升级后，局域网传输使用加密二进制分块，拖放时会预读下一块。请先更新客户端，再更新主机，避免旧客户端拒绝大分块。
 - Stable release: image-only drops now upload to the remote workspace and insert `@` references after saving. Uploads use 2 MiB chunks, encrypted binary LAN transfer and one-chunk read-ahead for drops. Update the client first, then the Host, as older clients may reject larger chunks.
 
+## 0.3.8-beta.1 — 2026-12-27
+
+> 测试版 / Beta prerelease：npm `beta` tag。需要 DSH `0.3.0-rc.4` 或更高的 0.3 版本。测试版不会改动 `latest` 稳定版；客户端与 Host 请安装相同版本。
+>
+> Beta prerelease on npm's `beta` tag. Requires DSH `0.3.0-rc.4` or a later 0.3 release. It does not change the stable `latest` tag; install the same version on the Client and Host.
+
+- 修复网络断开后，LAN 心跳超时或 Host 探测超时会使自动重连停止的问题。增加重试状态提示、手动立即重试和脱敏诊断记录；重连后恢复原先选择的 Harness、CodeX 或 ACP 工作区，不重放断线前的用户操作。
+- Fix LAN reconnects stopping after heartbeat or Host-discovery timeouts. Add visible retry state, a manual retry action and redacted recovery diagnostics. Reconnect restores the selected Harness, CodeX or ACP workspace without replaying user actions interrupted by the disconnect.
+
 ## 0.3.7-beta.2 — 2026-12-26
 
 - 局域网上传支持加密二进制分块，减少传输量。拖入文件时会提前读取下一块，连接旧主机时仍兼容原有上传方式。

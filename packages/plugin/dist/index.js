@@ -58430,9 +58430,9 @@ function formatError(error123, mapper = (issue3) => issue3.message) {
           let i = 0;
           while (i < fullpath.length) {
             const el = fullpath[i];
-            const terminal = i === fullpath.length - 1;
+            const terminal2 = i === fullpath.length - 1;
             if (el === "_errors") {
-              if (terminal)
+              if (terminal2)
                 curr._errors.push(mapper(issue3));
               i++;
               continue;
@@ -58446,7 +58446,7 @@ function formatError(error123, mapper = (issue3) => issue3.message) {
               });
             }
             const node3 = curr[el];
-            if (terminal) {
+            if (terminal2) {
               node3._errors.push(mapper(issue3));
             }
             curr = node3;
@@ -58480,7 +58480,7 @@ function treeifyError(error123, mapper = (issue3) => issue3.message) {
         let i = 0;
         while (i < fullpath.length) {
           const el = fullpath[i];
-          const terminal = i === fullpath.length - 1;
+          const terminal2 = i === fullpath.length - 1;
           if (typeof el === "string") {
             curr.properties ?? (curr.properties = {});
             if (!Object.prototype.hasOwnProperty.call(curr.properties, el)) {
@@ -58497,7 +58497,7 @@ function treeifyError(error123, mapper = (issue3) => issue3.message) {
             (_a5 = curr.items)[el] ?? (_a5[el] = { errors: [] });
             curr = curr.items[el];
           }
-          if (terminal) {
+          if (terminal2) {
             curr.errors.push(mapper(issue3));
           }
           i++;
@@ -78750,9 +78750,9 @@ function formatError2(error123, mapper = (issue3) => issue3.message) {
           let i = 0;
           while (i < fullpath.length) {
             const el = fullpath[i];
-            const terminal = i === fullpath.length - 1;
+            const terminal2 = i === fullpath.length - 1;
             if (el === "_errors") {
-              if (terminal)
+              if (terminal2)
                 curr._errors.push(mapper(issue3));
               i++;
               continue;
@@ -78766,7 +78766,7 @@ function formatError2(error123, mapper = (issue3) => issue3.message) {
               });
             }
             const node3 = curr[el];
-            if (terminal) {
+            if (terminal2) {
               node3._errors.push(mapper(issue3));
             }
             curr = node3;
@@ -78800,7 +78800,7 @@ function treeifyError2(error123, mapper = (issue3) => issue3.message) {
         let i = 0;
         while (i < fullpath.length) {
           const el = fullpath[i];
-          const terminal = i === fullpath.length - 1;
+          const terminal2 = i === fullpath.length - 1;
           if (typeof el === "string") {
             curr.properties ?? (curr.properties = {});
             if (!Object.prototype.hasOwnProperty.call(curr.properties, el)) {
@@ -78817,7 +78817,7 @@ function treeifyError2(error123, mapper = (issue3) => issue3.message) {
             (_a5 = curr.items)[el] ?? (_a5[el] = { errors: [] });
             curr = curr.items[el];
           }
-          if (terminal) {
+          if (terminal2) {
             curr.errors.push(mapper(issue3));
           }
           i++;
@@ -99102,7 +99102,7 @@ var AcpLiveProjection = class {
       const toolName = string7(update.title) ?? string7(update.toolName) ?? string7(update.name) ?? "tool";
       const status2 = string7(update.status);
       const callId = string7(update.toolCallId) ?? string7(update.callId) ?? toolName;
-      const terminal = status2 === "completed" || status2 === "failed";
+      const terminal2 = status2 === "completed" || status2 === "failed";
       if (this.context.backend === "pi") {
         const call = follow.piToolCalls.get(callId) ?? { name: toolName };
         if (typeof update.title === "string") call.name = update.title;
@@ -99120,7 +99120,7 @@ var AcpLiveProjection = class {
           }
           follow.piToolOutputs.set(callId, buffered);
         }
-        if (!terminal && status2 !== "in_progress") return;
+        if (!terminal2 && status2 !== "in_progress") return;
         if (!follow.activeToolCalls.has(callId)) {
           this.ensurePiStep(follow, false);
           this.finishPiAssistant(follow);
@@ -99133,11 +99133,11 @@ var AcpLiveProjection = class {
             name: call.name,
             toolName: call.name,
             arguments: typeof call.input === "string" ? call.input : call.input != null ? JSON.stringify(call.input) : "{}",
-            status: terminal ? status2 === "failed" ? "failed" : "finished" : "running"
+            status: terminal2 ? status2 === "failed" ? "failed" : "finished" : "running"
           });
           follow.activeToolCalls.add(callId);
         }
-        if (terminal) {
+        if (terminal2) {
           const buffered = follow.piToolOutputs.get(callId);
           const content = buffered ? [{
             type: "text",
@@ -99165,7 +99165,7 @@ var AcpLiveProjection = class {
         if (session2 !== void 0) session2.updatedAt = Date.now();
         return;
       }
-      if (kind === "tool_call_update" && !terminal) return;
+      if (kind === "tool_call_update" && !terminal2) return;
       if (kind === "tool_call" && follow.activeToolCalls.has(callId)) return;
       this.pushEvent(follow, "tool/call", {
         turn: follow.turn,
@@ -99177,7 +99177,7 @@ var AcpLiveProjection = class {
         toolName,
         status: status2 === "completed" ? "finished" : status2 === "failed" ? "failed" : "running"
       });
-      if (terminal) follow.activeToolCalls.delete(callId);
+      if (terminal2) follow.activeToolCalls.delete(callId);
       else follow.activeToolCalls.add(callId);
       if (session2 !== void 0) session2.updatedAt = Date.now();
       return;
@@ -99646,17 +99646,28 @@ var AcpVirtualHarness = class _AcpVirtualHarness {
   backendLabel() {
     return this.backend === "claude" ? "Claude" : this.backend === "pi" ? "Pi" : this.backend === "opencode" ? "OpenCode" : this.backend === "antigravity" ? "Antigravity" : "Cursor";
   }
-  async selectWorkspace(workspaceId) {
+  async selectWorkspace(workspaceId, options = {}) {
     const workspace2 = this.workspaceById.get(workspaceId) ?? recreateWorkspaceFromId(workspaceId, this.backend);
-    if (workspace2 === void 0) throw new Error(`The selected ${this.backendLabel()} workspace is no longer available.`);
+    if (workspace2 === void 0) throw Object.assign(new Error(`The selected ${this.backendLabel()} workspace is no longer available.`), { code: "WORKSPACE_NOT_FOUND" });
     this.workspaceById.set(workspace2.workspaceId, workspace2);
     this.selectedWorkspaceId = workspace2.workspaceId;
     await this.discoverAndAttachSessions(workspace2);
-    if (workspace2.sessionIds.length === 0) {
+    if (options.ensureSession !== false && workspace2.sessionIds.length === 0) {
       await this.ensureInitialSession(workspace2);
     }
     this.publishWorkspaceBaseline();
     return this.workspaceById.get(workspace2.workspaceId) ?? workspace2;
+  }
+  async restoreWorkspace(workspaceId) {
+    const workspace2 = this.workspaceById.get(workspaceId) ?? recreateWorkspaceFromId(workspaceId, this.backend);
+    if (workspace2 === void 0) throw Object.assign(new Error(`The selected ${this.backendLabel()} workspace is no longer available.`), { code: "WORKSPACE_NOT_FOUND" });
+    if (this.backend !== "cursor" && workspace2.sessionIds.length === 0) {
+      const known = [...this.sessions.values()].some((session2) => session2.cwd === workspace2.path);
+      if (!known && this.client.listSessions === void 0) {
+        throw new Error(`The selected ${this.backendLabel()} workspace could not be verified.`);
+      }
+    }
+    return this.selectWorkspace(workspaceId, { ensureSession: false });
   }
   async selectOrCreateWorkspace(path) {
     const trimmed = path.trim();
@@ -102218,7 +102229,7 @@ async function probeRemoteHostFeatures(client, clientVersion) {
   const capabilities = new Set(value.capabilities);
   const remoteV1 = capabilities.has("harness.remote.v1");
   const remoteV3 = capabilities.has("harness.remote.v3");
-  const terminal = capabilities.has("harness.terminal.v1");
+  const terminal2 = capabilities.has("harness.terminal.v1");
   const workspaceTypes = "workspaceTypes" in value ? parseRemoteWorkspaceTypes(value.workspaceTypes) : void 0;
   const available = (id6, capability) => remoteWorkspaceTypeAvailable(value.capabilities, workspaceTypes, id6, capability);
   const codex = available("codex", "codex.appserver.v1");
@@ -102240,7 +102251,7 @@ async function probeRemoteHostFeatures(client, clientVersion) {
     workspaceUpload: capabilities.has("workspace.upload.v1"),
     ...capabilities.has("workspace.upload.v1") && capabilities.has(LAN_UPLOAD_CAPABILITY) && client.getStats().mode === "LAN" ? { binaryUpload: true } : {},
     fileViewer: capabilities.has("fileviewer.read.v1"),
-    terminal,
+    terminal: terminal2,
     remoteGateway,
     ...sessionFormat === void 0 ? {} : { sessionFormat },
     codex,
@@ -108412,7 +108423,7 @@ async function fetchLanHost(host, timeoutMs, signal) {
   const abort = new AbortController();
   const cancel = () => abort.abort(signal?.reason);
   signal?.addEventListener("abort", cancel, { once: true });
-  const timer2 = setTimeout(() => abort.abort(), timeoutMs);
+  const timer2 = setTimeout(() => abort.abort(lanError("CONNECTION_TIMEOUT")), timeoutMs);
   try {
     signal?.throwIfAborted();
     const response = await fetch(lanUrl(host.host, host.port, "/lan/v1/host"), { signal: abort.signal, redirect: "error" });
@@ -108443,6 +108454,10 @@ async function fetchLanHost(host, timeoutMs, signal) {
     const facts = lanHostFactsSchema.safeParse(json3);
     if (!facts.success) throw lanError("INVALID_MESSAGE");
     return facts.data;
+  } catch (error123) {
+    signal?.throwIfAborted();
+    abort.signal.throwIfAborted();
+    throw error123;
   } finally {
     clearTimeout(timer2);
     signal?.removeEventListener("abort", cancel);
@@ -109131,63 +109146,150 @@ var ClientConnection = class {
 
 // src/client-reconnect.ts
 var ClientReconnect = class {
-  constructor(config3) {
+  constructor(config3, logger2) {
     this.config = config3;
+    this.logger = logger2;
   }
   pending;
+  wake;
+  state;
+  active = false;
+  status() {
+    return this.state;
+  }
+  retryNow() {
+    if (!this.wake) return false;
+    this.wake();
+    return true;
+  }
   cancel() {
     this.pending?.abort();
     this.pending = void 0;
+    this.active = false;
+    this.state = void 0;
   }
   start(connect4, error123) {
     this.cancel();
-    if (!this.config.enabled || !canReconnect(error123)) return;
+    if (!this.config.enabled || !canReconnect(error123)) {
+      this.state = { phase: "stopped", attempt: 0, reason: this.config.enabled ? recoveryReason(error123) : "DISABLED" };
+      return;
+    }
     const pending = new AbortController();
     this.pending = pending;
-    void this.run(connect4, pending).finally(() => {
+    this.active = true;
+    void this.run(connect4, pending, recoveryReason(error123)).catch((error124) => {
+      this.logger.error("reconnect.internal-error", { reason: recoveryReason(error124) });
+      this.stop(0, "INTERNAL_ERROR");
+    }).finally(() => {
       if (this.pending === pending) this.pending = void 0;
     });
   }
-  async run(connect4, pending) {
+  stop(attempt, reason) {
+    this.active = false;
+    this.state = { phase: "stopped", attempt, reason };
+    this.logger.warn("reconnect.stopped", { attempt, reason });
+  }
+  async run(connect4, pending, last) {
     let delay = this.config.initialDelayMs;
+    let attempt = 0;
     while (!pending.signal.aborted) {
+      attempt++;
       const jitter = delay * this.config.jitter * (Math.random() * 2 - 1);
+      const delayMs = Math.max(0, Math.round(delay + jitter));
+      this.state = { phase: "waiting", attempt, retryAt: Date.now() + delayMs, reason: last };
+      this.logger.info("reconnect.scheduled", { attempt, delayMs, reason: last });
       await new Promise((resolve6) => {
         const finish = () => {
+          this.wake = void 0;
           clearTimeout(timer2);
           pending.signal.removeEventListener("abort", finish);
           resolve6();
         };
-        const timer2 = setTimeout(finish, Math.max(0, delay + jitter));
+        const timer2 = setTimeout(finish, delayMs);
+        this.wake = finish;
         pending.signal.addEventListener("abort", finish, { once: true });
       });
       if (pending.signal.aborted) return;
+      this.state = { phase: "connecting", attempt };
+      this.logger.info("reconnect.started", { attempt });
+      const deadline = new AbortController();
+      const signal = AbortSignal.any([pending.signal, deadline.signal]);
+      const timeout = setTimeout(() => deadline.abort(Object.assign(new Error("Reconnect timed out"), { code: "CONNECTION_TIMEOUT" })), 12e4);
+      let abort;
+      const cancelled = new Promise((_, reject) => {
+        abort = () => reject(signal.reason);
+        signal.addEventListener("abort", abort, { once: true });
+      });
+      let succeeded = false;
       try {
-        await connect4(pending.signal);
+        await Promise.race([connect4(signal), cancelled]);
+        if (pending.signal.aborted) return;
+        succeeded = true;
+        this.state = void 0;
+        this.active = false;
+        this.logger.info("reconnect.completed", { attempt });
         return;
       } catch (error123) {
-        if (!canReconnect(error123)) return;
+        if (pending.signal.aborted) return;
+        last = recoveryReason(error123);
+        if (!canReconnect(error123)) return this.stop(attempt, last);
+        this.logger.warn("reconnect.failed", { attempt, reason: last });
+      } finally {
+        clearTimeout(timeout);
+        signal.removeEventListener("abort", abort);
       }
       delay = Math.min(this.config.maxDelayMs, delay * 2);
     }
   }
 };
+var transient = /* @__PURE__ */ new Set([
+  "HOST_OFFLINE",
+  "CONNECTION_FAILED",
+  "CONNECTION_NOT_FOUND",
+  "TRANSPORT_CLOSED",
+  "RPC_TIMEOUT",
+  "P2P_FAILED",
+  "TURN_UNAVAILABLE",
+  "RELAY_UNAVAILABLE",
+  "RATE_LIMITED",
+  "SLOW_CONSUMER",
+  "INTERNAL_ERROR",
+  "HEARTBEAT_TIMEOUT",
+  "HANDSHAKE_TIMEOUT",
+  "CONNECTION_TIMEOUT",
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "ETIMEDOUT",
+  "ENETDOWN",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "EAI_AGAIN",
+  "EPIPE"
+]);
+var terminal = /* @__PURE__ */ new Set([
+  "CONNECTION_REPLACED",
+  "AUTH_INVALID",
+  "PEER_IDENTITY_MISMATCH",
+  "MEMBERSHIP_REQUIRED",
+  "DEVICE_REVOKED",
+  "SECURE_CHANNEL_FAILED",
+  "CLIENT_CLOSED",
+  "CANCELLED",
+  "WORKSPACE_NOT_FOUND",
+  "FEATURE_NOT_SUPPORTED",
+  "HARNESS_VERSION_INCOMPATIBLE",
+  "LAN_HOST_NOT_CONFIGURED"
+]);
+function recoveryReason(error123) {
+  if (error123 instanceof Error && error123.name === "AbortError") return "CONNECTION_TIMEOUT";
+  const code = error123 && typeof error123 === "object" && "code" in error123 ? error123.code : void 0;
+  return typeof code === "string" && (transient.has(code) || terminal.has(code)) ? code : code === void 0 ? "TRANSPORT_CLOSED" : "UNKNOWN_ERROR";
+}
 function canReconnect(error123) {
   if (typeof error123 !== "object" || error123 === null) return true;
   const failure6 = error123;
-  if (failure6.code !== void 0 && ![
-    "HOST_OFFLINE",
-    "CONNECTION_FAILED",
-    "CONNECTION_NOT_FOUND",
-    "TRANSPORT_CLOSED",
-    "RPC_TIMEOUT",
-    "P2P_FAILED",
-    "TURN_UNAVAILABLE",
-    "RELAY_UNAVAILABLE",
-    "RATE_LIMITED",
-    "SLOW_CONSUMER",
-    "INTERNAL_ERROR"
-  ].includes(String(failure6.code))) return false;
+  if (error123 instanceof Error && error123.name === "AbortError") return true;
+  if (failure6.code !== void 0 && !transient.has(String(failure6.code))) return false;
   return failure6.retryable !== false;
 }
 
@@ -110296,6 +110398,7 @@ var ClientControl = class {
         }
         return ok(await this.context.host.authorizeHostWithCode(value.code));
       }
+      if (endpoint === "remote.retry") return ok({ triggered: this.context.retryRemote() });
       if (endpoint === "mode.set") {
         const value = record4(payload);
         if (value.mode !== "local" && value.mode !== "remote") throw new ClientModeError("INVALID_MESSAGE", "Mode must be local or remote.");
@@ -112251,7 +112354,7 @@ var CodexVirtualHarness = class _CodexVirtualHarness {
   async selectWorkspace(workspaceId, signal) {
     const catalog = await loadCatalog(this.client, signal);
     const workspace2 = catalog.workspaces.find((item) => item.workspaceId === workspaceId);
-    if (workspace2 === void 0) throw new Error("The selected CodeX workspace is no longer available.");
+    if (workspace2 === void 0) throw Object.assign(new Error("The selected CodeX workspace is no longer available."), { code: "WORKSPACE_NOT_FOUND" });
     this.selectedWorkspaceId = workspace2.workspaceId;
     this.catalog = catalog;
     return workspace2;
@@ -113663,7 +113766,7 @@ function normalizeThemeNamespace(namespace) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.7";
+var PLUGIN_VERSION = "0.3.8-beta.1";
 
 // src/diagnostics.ts
 var DIAGNOSTIC_ENTRY_LIMIT = 2e3;
@@ -116875,7 +116978,7 @@ var ClientModeRuntime = class {
     this.host = host;
     this.rtcFactoryProvider = rtcFactoryProvider;
     const owner = this;
-    this.reconnect = new ClientReconnect(config3.reconnect);
+    this.reconnect = new ClientReconnect(config3.reconnect, logger2);
     this.diagnosticsUploader = diagnostics === void 0 ? void 0 : new DiagnosticsUploader(diagnostics, config3.diagnostics);
     this.connection = new ClientConnection({
       get connectionProgressRun() {
@@ -116949,7 +117052,8 @@ var ClientModeRuntime = class {
         return owner.host;
       },
       setHostAuthorization: (...args) => owner.setHostAuthorization(...args),
-      setMode: (...args) => owner.setMode(...args)
+      setMode: (...args) => owner.setMode(...args),
+      retryRemote: () => owner.retryRemote()
     });
     this.codexStreamBridge = new ClientCodexStreams({
       activeRemote: (...args) => owner.activeRemote(...args),
@@ -117007,6 +117111,8 @@ var ClientModeRuntime = class {
   reconnect;
   recoverable;
   recoveryGeneration = 0;
+  /** Keep the selected virtual Workspace across a transient transport loss. */
+  activeWorkspaceSelection;
   sessionTools = new RemoteSessionTools((hostId, signal, query) => this.withToolRemote(hostId, signal, query));
   diagnosticsUploader;
   runSessionTool(operation, args, signal) {
@@ -117069,6 +117175,7 @@ var ClientModeRuntime = class {
       ...targetStatus,
       connected: this.connected !== void 0,
       recoveryGeneration: this.recoveryGeneration,
+      ...this.reconnect.status() === void 0 ? {} : { recovery: this.reconnect.status() },
       transport: this.connected?.client.getStats().mode ?? "Disconnected",
       connectedTargetDeviceId: this.connected?.target.deviceId,
       uploadSelection: this.uploadSelection(),
@@ -117266,6 +117373,7 @@ var ClientModeRuntime = class {
     this.connected = next;
     this.connection.clearConnectionProgress(next.progressRunId);
     this.pendingWorkspaceSelection = void 0;
+    this.activeWorkspaceSelection = void 0;
     await this.closeCodexVirtual();
     this.assertRemoteCurrent(next, signal);
     await this.closeCursorVirtual();
@@ -117376,6 +117484,7 @@ var ClientModeRuntime = class {
     this.selectRemoteTarget(remote);
     const workspaceId = workspaceRecordId(workspace2.workspace);
     this.pendingWorkspaceSelection = { targetDeviceId: remote.target.deviceId, workspaceId };
+    this.activeWorkspaceSelection = this.pendingWorkspaceSelection;
     this.logger.info("Remote workspace opened", { targetDeviceId: shortId(remote.target.deviceId) });
     return { ...this.status(), workspace: workspace2 };
   }
@@ -117432,6 +117541,7 @@ var ClientModeRuntime = class {
         backend: "codex",
         ...preferredSessionId === void 0 ? {} : { sessionId: preferredSessionId }
       };
+      this.activeWorkspaceSelection = this.pendingWorkspaceSelection;
       this.logger.info("CodeX virtual workspace opened", { targetDeviceId: shortId(remote.target.deviceId) });
       return { ...this.status(), workspace: workspace2 };
     } catch (error123) {
@@ -117508,6 +117618,7 @@ var ClientModeRuntime = class {
         backend,
         ...preferredSessionId === void 0 ? {} : { sessionId: preferredSessionId }
       };
+      this.activeWorkspaceSelection = this.pendingWorkspaceSelection;
     } catch (error123) {
       await virtual.close();
       throw error123;
@@ -117543,6 +117654,7 @@ var ClientModeRuntime = class {
         workspaceId: workspace2.workspaceId,
         backend
       };
+      this.activeWorkspaceSelection = this.pendingWorkspaceSelection;
       this.logger.info(`${backend} virtual workspace created`, { targetDeviceId: shortId(remote.target.deviceId) });
       return { ...this.status(), workspace: workspace2 };
     } catch (error123) {
@@ -117552,6 +117664,9 @@ var ClientModeRuntime = class {
   }
   consumeWorkspaceSelection(selection) {
     const pending = this.pendingWorkspaceSelection;
+    if (this.connected?.target.deviceId === selection.targetDeviceId) {
+      this.activeWorkspaceSelection = { ...selection };
+    }
     if (pending?.targetDeviceId === selection.targetDeviceId && pending.workspaceId === selection.workspaceId && (pending.backend ?? "harness") === (selection.backend ?? "harness")) {
       this.pendingWorkspaceSelection = void 0;
     }
@@ -117577,6 +117692,7 @@ var ClientModeRuntime = class {
     this.connected = void 0;
     this.connectionProgress = void 0;
     this.pendingWorkspaceSelection = void 0;
+    this.activeWorkspaceSelection = void 0;
     this.gatewaySwitch.selectLocal();
     const results = await Promise.allSettled([
       this.closeCodexVirtual(),
@@ -117631,7 +117747,7 @@ var ClientModeRuntime = class {
     );
   }
   selectCodexTarget(virtual, remote) {
-    this.recoverable = void 0;
+    this.recoverable = remote;
     const target3 = { deviceId: remote.target.deviceId, name: remote.target.name };
     this.gatewaySwitch.selectRemote(virtual, void 0, target3);
     this.uploadTarget = { client: remote.client, selection: uuidV7() };
@@ -117660,7 +117776,7 @@ var ClientModeRuntime = class {
     await virtual?.close();
   }
   selectCursorTarget(virtual, remote) {
-    this.recoverable = void 0;
+    this.recoverable = remote;
     const target3 = { deviceId: remote.target.deviceId, name: remote.target.name };
     this.gatewaySwitch.selectRemote(virtual, void 0, target3);
     this.uploadTarget = { client: remote.client, selection: uuidV7() };
@@ -117690,6 +117806,9 @@ var ClientModeRuntime = class {
   async ensureConnected(targetDeviceId, signal, isCurrent) {
     const lifetime = this.remoteLifetime.signal;
     if (this.connected?.target.deviceId === targetDeviceId) return this.connected;
+    if (this.reconnect.status() !== void 0) {
+      throw new ClientModeError("REMOTE_NOT_CONNECTED", "The Remote Host is reconnecting. Try again after recovery completes.", true);
+    }
     signal = this.beginSelection(signal);
     const next = await this.connect(targetDeviceId, signal);
     const assertCurrent = () => {
@@ -117726,14 +117845,63 @@ var ClientModeRuntime = class {
   beginSelection(signal) {
     this.reconnect.cancel();
     this.recoverable = void 0;
+    this.activeWorkspaceSelection = void 0;
     this.selectionLifetime.abort(new ClientModeError("CANCELLED", "The Remote connection request was superseded or closed."));
     this.selectionLifetime = new AbortController();
     return AbortSignal.any([this.selectionLifetime.signal, this.remoteLifetime.signal, ...signal === void 0 ? [] : [signal]]);
+  }
+  retryRemote() {
+    if (this.closed || this.gatewaySwitch.status().mode !== "remote") return false;
+    return this.reconnect.retryNow();
+  }
+  async restoreSelectedWorkspace(next, selection, signal) {
+    signal.throwIfAborted();
+    if (selection?.backend === "codex") {
+      const virtual = CodexVirtualHarness.remote(next.client, {
+        deviceId: next.hostDeviceId ?? next.target.deviceId,
+        name: next.target.name
+      }, harnessSessionGeneration(this.host?.localHarnessVersion?.()), new RemoteTypertGateway2(next.client));
+      try {
+        await virtual.selectWorkspace(selection.workspaceId, signal);
+        signal.throwIfAborted();
+        this.connected = next;
+        this.codexVirtual = virtual;
+        this.codexVirtualSelection = { targetDeviceId: next.target.deviceId, workspaceId: selection.workspaceId };
+        this.selectCodexTarget(virtual, next);
+      } catch (error123) {
+        await virtual.close();
+        throw workspaceRestoreError(next, error123, "CodeX", signal);
+      }
+    } else if (selection?.backend && selection.backend !== "harness") {
+      const virtual = AcpVirtualHarness.remote(next.client, {
+        deviceId: next.hostDeviceId ?? next.target.deviceId,
+        name: next.target.name
+      }, selection.backend, next.features.acpModelLoadsSession ? ["agent.acp.antigravity.model-load.v1"] : [], new RemoteTypertGateway2(next.client));
+      try {
+        await virtual.restoreWorkspace(selection.workspaceId);
+        signal.throwIfAborted();
+        this.connected = next;
+        this.cursorVirtual = virtual;
+        this.acpVirtualBackend = selection.backend;
+        this.selectCursorTarget(virtual, next);
+      } catch (error123) {
+        await virtual.close();
+        throw workspaceRestoreError(next, error123, selection.backend, signal);
+      }
+    } else {
+      this.connected = next;
+      this.selectRemoteTarget(next);
+    }
+    this.activeWorkspaceSelection = selection;
+    this.pendingWorkspaceSelection = selection === void 0 ? void 0 : { ...selection };
+    this.connection.clearConnectionProgress(next.progressRunId);
+    this.recoveryGeneration += 1;
   }
   handleRemoteClose(remote, error123) {
     if (this.connected !== remote) return;
     this.uploadTarget = void 0;
     const recover = this.recoverable === remote;
+    const workspaceSelection = this.activeWorkspaceSelection;
     this.recoverable = void 0;
     this.connected = void 0;
     this.connectionProgress = void 0;
@@ -117746,25 +117914,37 @@ var ClientModeRuntime = class {
       this.codexStreamBridge.closeCodexStreams(remote.client),
       remote.client.close()
     ]);
-    this.logger.warn("remote Harness transport closed", { targetDeviceId: shortId(remote.target.deviceId) });
+    this.logger.warn("remote connection closed", {
+      targetDeviceId: shortId(remote.target.deviceId),
+      reason: recoveryReason(error123)
+    });
     if (!recover || this.closed) return;
-    this.reconnect.start(async (signal) => {
-      await cleanup;
-      signal.throwIfAborted();
+    const restore = async (signal) => {
       const next = await this.connect(remote.target.deviceId, signal);
       try {
-        signal.throwIfAborted();
-        this.selectRemoteTarget(next);
-        this.connected = next;
-        this.connection.clearConnectionProgress(next.progressRunId);
-        this.recoveryGeneration += 1;
+        await this.restoreSelectedWorkspace(next, workspaceSelection, signal);
       } catch (error124) {
+        if (this.connected === next) {
+          this.connected = void 0;
+          this.gatewaySwitch.disconnectRemote();
+        }
         await next.client.close().catch(() => void 0);
         throw error124;
       }
-    }, error123);
+    };
+    this.reconnect.start(restore, error123);
   }
 };
+function workspaceRestoreError(remote, error123, backend, signal) {
+  if (signal.aborted) return signal.reason instanceof Error ? signal.reason : new ClientModeError("CANCELLED", "Remote workspace recovery was cancelled.");
+  if (!remote.client.getStats().connected) {
+    return error123 instanceof Error ? error123 : new ClientModeError("TRANSPORT_CLOSED", "Remote connection lost during workspace recovery.", true);
+  }
+  if (error123 && typeof error123 === "object" && "code" in error123 && error123.code === "WORKSPACE_NOT_FOUND") {
+    return new ClientModeError("WORKSPACE_NOT_FOUND", `The selected ${backend} workspace could not be restored.`);
+  }
+  return error123 instanceof Error ? error123 : new ClientModeError("INTERNAL_ERROR", `The selected ${backend} workspace could not be restored.`, true);
+}
 
 // src/control-runtime.ts
 import { hostname as hostname6, networkInterfaces as networkInterfaces3 } from "node:os";
@@ -121112,7 +121292,7 @@ var RemoteTerminalState = class {
   revision = 0;
   async dispose(matches = () => true) {
     this.revision++;
-    const results = await Promise.allSettled([...this.terminals.values()].filter((terminal) => matches(terminal.sessionId)).map((terminal) => terminal.close()));
+    const results = await Promise.allSettled([...this.terminals.values()].filter((terminal2) => matches(terminal2.sessionId)).map((terminal2) => terminal2.close()));
     if (results.some((result) => result.status === "rejected")) throw new RpcError("TERMINAL_CLEANUP_FAILED", "Some terminal processes could not be stopped. Retry cleanup.");
   }
 };
@@ -121135,48 +121315,48 @@ var RemoteTerminalController = class {
       await this.shared.terminals.get(`${sessionId}/${id6}`)?.close();
       return { ok: true };
     }
-    const terminal = this.requireTerminal(sessionId, id6);
-    await terminal.enqueue(async () => {
+    const terminal2 = this.requireTerminal(sessionId, id6);
+    await terminal2.enqueue(async () => {
       this.check(signal);
-      if (terminal.closing) throw this.scopeError("TERMINAL_NOT_FOUND", "The terminal is closing.");
+      if (terminal2.closing) throw this.scopeError("TERMINAL_NOT_FOUND", "The terminal is closing.");
       if (endpoint === "terminal/rename") {
         if (typeof args.title !== "string" || !args.title.trim() || args.title.length > 120) throw new RpcError("INVALID_MESSAGE", "The terminal title is invalid.");
-        terminal.title = args.title.trim();
-        terminal.emit({ type: "state", info: terminal.info() });
+        terminal2.title = args.title.trim();
+        terminal2.emit({ type: "state", info: terminal2.info() });
         return;
       }
       if (endpoint !== "terminal/write" && endpoint !== "terminal/resize") throw new RpcError("METHOD_NOT_FOUND", "The terminal method does not exist.");
-      if (identifier(args.attachmentId) !== terminal.controllerId || !terminal.controller || !this.subscriptions.has(terminal.controller) || terminal.state !== "running") throw new RpcError("PERMISSION_DENIED", "This attachment does not own terminal input.");
-      terminal.invalidate();
+      if (identifier(args.attachmentId) !== terminal2.controllerId || !terminal2.controller || !this.subscriptions.has(terminal2.controller) || terminal2.state !== "running") throw new RpcError("PERMISSION_DENIED", "This attachment does not own terminal input.");
+      terminal2.invalidate();
       if (endpoint === "terminal/write") {
         if (typeof args.data !== "string" || Buffer.byteLength(args.data) > MAX_INPUT_BYTES) throw new RpcError("INVALID_MESSAGE", "Terminal input is invalid or too large.");
-        await terminal.process.write(args.data);
+        await terminal2.process.write(args.data);
       } else {
         const cols = dimension(args.cols, MAX_COLS), rows = dimension(args.rows, MAX_ROWS);
-        await terminal.process.resize(cols, rows);
-        terminal.screen.resize(cols, rows);
-        terminal.cols = cols;
-        terminal.rows = rows;
-        terminal.emit({ type: "state", info: terminal.info() });
+        await terminal2.process.resize(cols, rows);
+        terminal2.screen.resize(cols, rows);
+        terminal2.cols = cols;
+        terminal2.rows = rows;
+        terminal2.emit({ type: "state", info: terminal2.info() });
       }
     });
     return { ok: true };
   }
   async open(endpoint, sessionId, args, signal) {
     this.check(signal);
-    const terminal = this.requireTerminal(sessionId, identifier(args.id));
+    const terminal2 = this.requireTerminal(sessionId, identifier(args.id));
     let follower;
     const abort = () => follower.close();
     follower = new TerminalFollower(() => {
       signal.removeEventListener("abort", abort);
       this.subscriptions.delete(follower);
-      terminal.followers.delete(follower);
-      terminal.holders.delete(follower);
-      terminal.invalidate();
-      if (terminal.controller === follower) {
-        terminal.controller = void 0;
-        terminal.controllerId = void 0;
-        terminal.emit({ type: "state", info: terminal.info() });
+      terminal2.followers.delete(follower);
+      terminal2.holders.delete(follower);
+      terminal2.invalidate();
+      if (terminal2.controller === follower) {
+        terminal2.controller = void 0;
+        terminal2.controllerId = void 0;
+        terminal2.emit({ type: "state", info: terminal2.info() });
       }
     });
     this.subscriptions.add(follower);
@@ -121184,23 +121364,23 @@ var RemoteTerminalController = class {
     if (signal.aborted) abort();
     try {
       if (endpoint === "terminal/retain") {
-        terminal.invalidate();
-        terminal.holders.add(follower);
+        terminal2.invalidate();
+        terminal2.holders.add(follower);
         follower.push({ type: "retained" });
       } else if (endpoint === "terminal/follow") {
         const attachmentId = identifier(args.attachmentId);
-        await terminal.enqueue(() => {
+        await terminal2.enqueue(() => {
           this.check(signal);
           if (!this.subscriptions.has(follower)) throw new RpcError("TRANSPORT_CLOSED", "The terminal attachment was disconnected.");
-          if (terminal.closing) throw this.scopeError("TERMINAL_NOT_FOUND", "The terminal is closing.");
-          const screen = terminal.snapshot();
-          terminal.invalidate();
-          terminal.controller = follower;
-          terminal.controllerId = attachmentId;
-          terminal.emit({ type: "state", info: terminal.info() });
-          follower.push({ type: "snapshot", sequence: terminal.sequence, screen, info: terminal.info() });
-          terminal.followers.add(follower);
-          if (terminal.state !== "running") follower.finish();
+          if (terminal2.closing) throw this.scopeError("TERMINAL_NOT_FOUND", "The terminal is closing.");
+          const screen = terminal2.snapshot();
+          terminal2.invalidate();
+          terminal2.controller = follower;
+          terminal2.controllerId = attachmentId;
+          terminal2.emit({ type: "state", info: terminal2.info() });
+          follower.push({ type: "snapshot", sequence: terminal2.sequence, screen, info: terminal2.info() });
+          terminal2.followers.add(follower);
+          if (terminal2.state !== "running") follower.finish();
         });
       } else throw new RpcError("METHOD_NOT_FOUND", "The terminal stream does not exist.");
       this.check(signal);
@@ -121239,46 +121419,46 @@ var RemoteTerminalController = class {
       return existing.info();
     }
     if (this.shared.terminals.size >= MAX_TERMINALS || [...this.shared.terminals.values()].filter((item) => item.sessionId === sessionId).length >= MAX_SESSION_TERMINALS) throw new RpcError("RATE_LIMITED", "Too many remote terminals are active.");
-    const terminal = new OwnedTerminal(
+    const terminal2 = new OwnedTerminal(
       sessionId,
       id6,
       cwd2,
       dimension(request.cols ?? 80, MAX_COLS),
       dimension(request.rows ?? 24, MAX_ROWS),
       () => {
-        if (this.shared.terminals.get(key) === terminal) {
+        if (this.shared.terminals.get(key) === terminal2) {
           this.shared.terminals.delete(key);
           this.shared.onRemoved(key);
         }
       }
     );
-    this.shared.terminals.set(key, terminal);
-    const allocationSignal = AbortSignal.any([signal, terminal.allocation.signal]);
-    terminal.pending = (async () => {
+    this.shared.terminals.set(key, terminal2);
+    const allocationSignal = AbortSignal.any([signal, terminal2.allocation.signal]);
+    terminal2.pending = (async () => {
       const shells = await this.shells(allocationSignal);
       const shell = request.shellPath === void 0 ? shells[0] : shells.find((shell2) => shell2.path === request.shellPath);
       if (!shell) throw new RpcError("INVALID_MESSAGE", "The requested shell is not available for this workspace.");
-      terminal.shell = shell;
-      terminal.title = shell.name;
-      terminal.process = await this.spawn({
+      terminal2.shell = shell;
+      terminal2.title = shell.name;
+      terminal2.process = await this.spawn({
         argv: [shell.path, ...shell.args],
         cwd: cwd2,
-        cols: terminal.cols,
-        rows: terminal.rows,
+        cols: terminal2.cols,
+        rows: terminal2.rows,
         terminalType: "xterm-256color",
         env: { DSH_SESSION_ID: sessionId },
         signal: allocationSignal
       });
       this.check(allocationSignal);
-      void terminal.pump();
-      terminal.monitor();
+      void terminal2.pump();
+      terminal2.monitor();
     })();
     try {
-      await terminal.pending;
-      if (terminal.closing) throw this.scopeError("TERMINAL_NOT_FOUND", "The terminal is closing.");
-      return terminal.info();
+      await terminal2.pending;
+      if (terminal2.closing) throw this.scopeError("TERMINAL_NOT_FOUND", "The terminal is closing.");
+      return terminal2.info();
     } catch (error123) {
-      await terminal.close();
+      await terminal2.close();
       if (error123 instanceof RpcError || signal.aborted) throw error123;
       throw this.scopeError("TERMINAL_UNAVAILABLE", "The Host terminal could not be started.");
     }
@@ -121288,9 +121468,9 @@ var RemoteTerminalController = class {
     if (!this.enabled()) throw new RpcError("TERMINAL_DISABLED", "Remote terminal is disabled on this Host.");
   }
   requireTerminal(sessionId, id6) {
-    const terminal = this.shared.terminals.get(`${sessionId}/${id6}`);
-    if (!terminal?.process || terminal.closing) throw this.scopeError("TERMINAL_NOT_FOUND", "The terminal is no longer available.");
-    return terminal;
+    const terminal2 = this.shared.terminals.get(`${sessionId}/${id6}`);
+    if (!terminal2?.process || terminal2.closing) throw this.scopeError("TERMINAL_NOT_FOUND", "The terminal is no longer available.");
+    return terminal2;
   }
 };
 function identifier(value) {
@@ -121622,9 +121802,9 @@ var TerminalPolicy = class _TerminalPolicy {
 
 // src/acp/workspace-tools.ts
 var AcpWorkspaceTools = class {
-  constructor(bridge2, terminal) {
+  constructor(bridge2, terminal2) {
     this.bridge = bridge2;
-    this.terminal = terminal;
+    this.terminal = terminal2;
   }
   payload(sessionId, backend, args) {
     const scopedId = `${backend === "antigravity" ? "acp" : backend}:${sessionId}`;
@@ -128291,12 +128471,12 @@ var HARNESS_REMOTE_ALLOWLIST = [
 ];
 var allowedEndpoints = new Set(HARNESS_REMOTE_ALLOWLIST);
 var HarnessRemoteBridge = class {
-  constructor(gateway, publish, logger2, harnessVersion, terminal = new TerminalPolicy(() => false, "", /* @__PURE__ */ new Map()), codexWorkspace) {
+  constructor(gateway, publish, logger2, harnessVersion, terminal2 = new TerminalPolicy(() => false, "", /* @__PURE__ */ new Map()), codexWorkspace) {
     this.gateway = gateway;
     this.publish = publish;
     this.logger = logger2;
     this.harnessVersion = harnessVersion;
-    this.terminal = terminal;
+    this.terminal = terminal2;
     this.codexWorkspace = codexWorkspace;
     this.terminalCarrier = usesDuplexTerminal(harnessVersion) ? new TerminalCarrierCompat(gateway) : void 0;
   }
@@ -130159,7 +130339,7 @@ var RemoteLoginController = class {
 function createRemoteLoginScene(controller) {
   return function RemoteLoginScene({ React, ui, close }) {
     const [snapshot, setSnapshot] = React.useState(controller.snapshot());
-    const terminal = ui.useTerminalSize();
+    const terminal2 = ui.useTerminalSize();
     React.useEffect(() => {
       const unsubscribe = controller.subscribe(setSnapshot);
       return () => {
@@ -130183,11 +130363,11 @@ function createRemoteLoginScene(controller) {
     } else if (snapshot.phase === "waiting" && snapshot.qr !== void 0 && snapshot.scanUrl !== void 0) {
       const fullRows = snapshot.qr.split("\n").length;
       const fullColumns = printableWidth(snapshot.qr.split("\n")[0] ?? "");
-      const useFullQr = terminal.rows >= fullRows + 7 && terminal.columns >= fullColumns + 4;
+      const useFullQr = terminal2.rows >= fullRows + 7 && terminal2.columns >= fullColumns + 4;
       const qr = useFullQr || snapshot.compactQr === void 0 ? snapshot.qr : snapshot.compactQr;
       const qrRows = qr.split("\n").length;
       const qrColumns = printableWidth(qr.split("\n")[0] ?? "");
-      if (terminal.rows < qrRows + 7 || terminal.columns < qrColumns + 4) {
+      if (terminal2.rows < qrRows + 7 || terminal2.columns < qrColumns + 4) {
         children.push(React.createElement(
           ui.Text,
           { key: "size-warning", color: "warning" },
@@ -130215,13 +130395,13 @@ function createRemoteLoginScene(controller) {
     return React.createElement(ui.Box, {
       flexDirection: "column",
       gap: 1,
-      paddingX: Math.max(0, Math.min(2, Math.floor((terminal.columns - 1) / 2)))
+      paddingX: Math.max(0, Math.min(2, Math.floor((terminal2.columns - 1) / 2)))
     }, ...children);
   };
 }
 function createRemoteStatusScene(resolveTarget) {
   return function RemoteStatusScene({ React, ui, close }) {
-    const terminal = ui.useTerminalSize();
+    const terminal2 = ui.useTerminalSize();
     ui.useInput((input5, key) => {
       if (key.escape === true || input5.toLowerCase() === "q") close();
     });
@@ -130237,7 +130417,7 @@ function createRemoteStatusScene(resolveTarget) {
     return React.createElement(ui.Box, {
       flexDirection: "column",
       gap: 1,
-      paddingX: Math.max(0, Math.min(2, Math.floor((terminal.columns - 1) / 2)))
+      paddingX: Math.max(0, Math.min(2, Math.floor((terminal2.columns - 1) / 2)))
     }, ...children);
   };
 }

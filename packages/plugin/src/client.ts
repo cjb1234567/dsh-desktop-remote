@@ -191,6 +191,16 @@ window.__ModuleLoader__.load({
       }, 'dsh-desktop-remote: hide local browser entry in remote mode')
       ctx.effect(() => subscribeRemoteRecovery(statusFeed, () => ctx.connection.reconnect?.()), 'dsh-desktop-remote: carrier recovery')
       ctx.effect(() => {
+        const online = (): void => {
+          const status = statusFeed.getSnapshot()
+          if (status?.mode !== 'remote' || status.connected || status.recovery?.phase !== 'waiting') return
+          // Wake the existing backoff only. The runtime owns retry eligibility and cancellation.
+          void control('remote.retry').catch(() => browserDiagnostics.record('browser.plugin', 'warn', 'Online retry request failed'))
+        }
+        window.addEventListener('online', online)
+        return () => window.removeEventListener('online', online)
+      }, 'dsh-desktop-remote: resume waiting retry when online')
+      ctx.effect(() => {
         let disposed = false
         let unsubscribeWorkspaces: (() => void) | undefined
         let unsubscribeSessions: (() => void) | undefined

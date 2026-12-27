@@ -8,7 +8,7 @@ import type { HarnessMode } from './harness-target.js'
 import { probeRemoteHostFeatures, remoteHostFeatures } from './client-capabilities.js'
 import { ClientCodexStreams } from './client-codex-streams.js'
 import { ClientConnection } from './client-connection.js'
-import { ClientReconnect } from './client-reconnect.js'
+import { ClientReconnect, recoveryReason } from './client-reconnect.js'
 import { ClientControl } from './client-control.js'
 import type {
   CodexLoopbackStream,
@@ -102,6 +102,8 @@ export class ClientModeRuntime {
   private readonly reconnect: ClientReconnect
   private recoverable?: ConnectedRemote
   private recoveryGeneration = 0
+  /** Keep the selected virtual Workspace across a transient transport loss. */
+  private activeWorkspaceSelection?: RemoteWorkspaceSelection
   private readonly sessionTools = new RemoteSessionTools((hostId, signal, query) => this.withToolRemote(hostId, signal, query))
   private readonly diagnosticsUploader?: DiagnosticsUploader
 
@@ -122,7 +124,7 @@ export class ClientModeRuntime {
     diagnostics?: DiagnosticStore,
   ) {
     const owner = this
-    this.reconnect = new ClientReconnect(config.reconnect)
+    this.reconnect = new ClientReconnect(config.reconnect, logger)
     this.diagnosticsUploader = diagnostics === undefined ? undefined : new DiagnosticsUploader(diagnostics, config.diagnostics)
     this.connection = new ClientConnection({
       get connectionProgressRun() { return owner.connectionProgressRun },
@@ -169,6 +171,7 @@ export class ClientModeRuntime {
       get host() { return owner.host },
       setHostAuthorization: (...args) => owner.setHostAuthorization(...args),
       setMode: (...args) => owner.setMode(...args),
+      retryRemote: () => owner.retryRemote(),
     })
     this.codexStreamBridge = new ClientCodexStreams({
       activeRemote: (...args) => owner.activeRemote(...args),
@@ -239,6 +242,7 @@ export class ClientModeRuntime {
       ...targetStatus,
       connected: this.connected !== undefined,
       recoveryGeneration: this.recoveryGeneration,
+      ...(this.reconnect.status() === undefined ? {} : { recovery: this.reconnect.status() }),
       transport: this.connected?.client.getStats().mode ?? 'Disconnected',
       connectedTargetDeviceId: this.connected?.target.deviceId,
       uploadSelection: this.uploadSelection(),
@@ -470,6 +474,7 @@ export class ClientModeRuntime {
     this.connected = next
     this.connection.clearConnectionProgress(next.progressRunId)
     this.pendingWorkspaceSelection = undefined
+    this.activeWorkspaceSelection = undefined
     await this.closeCodexVirtual()
     this.assertRemoteCurrent(next, signal)
     await this.closeCursorVirtual()
@@ -593,6 +598,7 @@ export class ClientModeRuntime {
     this.selectRemoteTarget(remote)
     const workspaceId = workspaceRecordId(workspace.workspace)
     this.pendingWorkspaceSelection = { targetDeviceId: remote.target.deviceId, workspaceId }
+    this.activeWorkspaceSelection = this.pendingWorkspaceSelection
     this.logger.info('Remote workspace opened', { targetDeviceId: shortId(remote.target.deviceId) })
     return { ...this.status(), workspace }
   }
@@ -655,6 +661,7 @@ export class ClientModeRuntime {
         backend: 'codex',
         ...(preferredSessionId === undefined ? {} : { sessionId: preferredSessionId }),
       }
+      this.activeWorkspaceSelection = this.pendingWorkspaceSelection
       this.logger.info('CodeX virtual workspace opened', { targetDeviceId: shortId(remote.target.deviceId) })
       return { ...this.status(), workspace }
     } catch (error) {
@@ -743,6 +750,7 @@ export class ClientModeRuntime {
         backend,
         ...(preferredSessionId === undefined ? {} : { sessionId: preferredSessionId }),
       }
+      this.activeWorkspaceSelection = this.pendingWorkspaceSelection
     } catch (error) {
       await virtual.close()
       throw error
@@ -784,6 +792,7 @@ export class ClientModeRuntime {
         workspaceId: workspace.workspaceId,
         backend,
       }
+      this.activeWorkspaceSelection = this.pendingWorkspaceSelection
       this.logger.info(`${backend} virtual workspace created`, { targetDeviceId: shortId(remote.target.deviceId) })
       return { ...this.status(), workspace }
     } catch (error) {
@@ -794,6 +803,9 @@ export class ClientModeRuntime {
 
   private consumeWorkspaceSelection(selection: RemoteWorkspaceSelection): Record<string, unknown> {
     const pending = this.pendingWorkspaceSelection
+    if (this.connected?.target.deviceId === selection.targetDeviceId) {
+      this.activeWorkspaceSelection = { ...selection }
+    }
     if (pending?.targetDeviceId === selection.targetDeviceId
       && pending.workspaceId === selection.workspaceId
       && (pending.backend ?? 'harness') === (selection.backend ?? 'harness')) {
@@ -823,6 +835,7 @@ export class ClientModeRuntime {
     this.connected = undefined
     this.connectionProgress = undefined
     this.pendingWorkspaceSelection = undefined
+    this.activeWorkspaceSelection = undefined
     this.gatewaySwitch.selectLocal()
     // Detach authority synchronously. Closing the carrier also releases pending
     // stream RPCs; one failed stream/preview must never skip carrier cleanup.
@@ -891,7 +904,7 @@ export class ClientModeRuntime {
   }
 
   private selectCodexTarget(virtual: CodexVirtualHarness, remote: ConnectedRemote): void {
-    this.recoverable = undefined
+    this.recoverable = remote
     const target = { deviceId: remote.target.deviceId, name: remote.target.name }
     this.gatewaySwitch.selectRemote(virtual, undefined, target)
     this.uploadTarget = { client: remote.client, selection: uuidV7() }
@@ -925,7 +938,7 @@ export class ClientModeRuntime {
   }
 
   private selectCursorTarget(virtual: AcpVirtualHarness, remote: ConnectedRemote): void {
-    this.recoverable = undefined
+    this.recoverable = remote
     const target = { deviceId: remote.target.deviceId, name: remote.target.name }
     this.gatewaySwitch.selectRemote(virtual, undefined, target)
     this.uploadTarget = { client: remote.client, selection: uuidV7() }
@@ -962,6 +975,9 @@ export class ClientModeRuntime {
   ): Promise<ConnectedRemote> {
     const lifetime = this.remoteLifetime.signal
     if (this.connected?.target.deviceId === targetDeviceId) return this.connected
+    if (this.reconnect.status() !== undefined) {
+      throw new ClientModeError('REMOTE_NOT_CONNECTED', 'The Remote Host is reconnecting. Try again after recovery completes.', true)
+    }
     signal = this.beginSelection(signal)
     const next = await this.connect(targetDeviceId, signal)
     const assertCurrent = (): void => {
@@ -1003,15 +1019,68 @@ export class ClientModeRuntime {
   private beginSelection(signal?: AbortSignal): AbortSignal {
     this.reconnect.cancel()
     this.recoverable = undefined
+    this.activeWorkspaceSelection = undefined
     this.selectionLifetime.abort(new ClientModeError('CANCELLED', 'The Remote connection request was superseded or closed.'))
     this.selectionLifetime = new AbortController()
     return AbortSignal.any([this.selectionLifetime.signal, this.remoteLifetime.signal, ...(signal === undefined ? [] : [signal])])
+  }
+
+  private retryRemote(): boolean {
+    if (this.closed || this.gatewaySwitch.status().mode !== 'remote') return false
+    return this.reconnect.retryNow()
+  }
+
+  private async restoreSelectedWorkspace(
+    next: ConnectedRemote,
+    selection: RemoteWorkspaceSelection | undefined,
+    signal: AbortSignal,
+  ): Promise<void> {
+    signal.throwIfAborted()
+    if (selection?.backend === 'codex') {
+      const virtual = CodexVirtualHarness.remote(next.client, {
+        deviceId: next.hostDeviceId ?? next.target.deviceId, name: next.target.name,
+      }, harnessSessionGeneration(this.host?.localHarnessVersion?.()), new RemoteTypertGateway(next.client))
+      try {
+        await virtual.selectWorkspace(selection.workspaceId, signal)
+        signal.throwIfAborted()
+        this.connected = next
+        this.codexVirtual = virtual
+        this.codexVirtualSelection = { targetDeviceId: next.target.deviceId, workspaceId: selection.workspaceId }
+        this.selectCodexTarget(virtual, next)
+      } catch (error) {
+        await virtual.close()
+        throw workspaceRestoreError(next, error, 'CodeX', signal)
+      }
+    } else if (selection?.backend && selection.backend !== 'harness') {
+      const virtual = AcpVirtualHarness.remote(next.client, {
+        deviceId: next.hostDeviceId ?? next.target.deviceId, name: next.target.name,
+      }, selection.backend, next.features.acpModelLoadsSession ? ['agent.acp.antigravity.model-load.v1'] : [], new RemoteTypertGateway(next.client))
+      try {
+        await virtual.restoreWorkspace(selection.workspaceId)
+        signal.throwIfAborted()
+        this.connected = next
+        this.cursorVirtual = virtual
+        this.acpVirtualBackend = selection.backend
+        this.selectCursorTarget(virtual, next)
+      } catch (error) {
+        await virtual.close()
+        throw workspaceRestoreError(next, error, selection.backend, signal)
+      }
+    } else {
+      this.connected = next
+      this.selectRemoteTarget(next)
+    }
+    this.activeWorkspaceSelection = selection
+    this.pendingWorkspaceSelection = selection === undefined ? undefined : { ...selection }
+    this.connection.clearConnectionProgress(next.progressRunId)
+    this.recoveryGeneration += 1
   }
 
   private handleRemoteClose(remote: ConnectedRemote, error?: Error): void {
     if (this.connected !== remote) return
     this.uploadTarget = undefined
     const recover = this.recoverable === remote
+    const workspaceSelection = this.activeWorkspaceSelection
     this.recoverable = undefined
     this.connected = undefined
     this.connectionProgress = undefined
@@ -1021,26 +1090,39 @@ export class ClientModeRuntime {
       this.closePreview(), this.closeCodexVirtual(), this.closeCursorVirtual(),
       this.codexStreamBridge.closeCodexStreams(remote.client), remote.client.close(),
     ])
-    this.logger.warn('remote Harness transport closed', { targetDeviceId: shortId(remote.target.deviceId) })
-    // CodeX/ACP have separate virtual workspace lifetimes; never replace them
-    // with Harness authority after a disconnect.
+    this.logger.warn('remote connection closed', {
+      targetDeviceId: shortId(remote.target.deviceId), reason: recoveryReason(error),
+    })
+    // Keep the active backend and workspace selection; restore that backend's
+    // native virtual workspace after its authenticated carrier is re-established.
     if (!recover || this.closed) return
-    this.reconnect.start(async signal => {
-      await cleanup
-      signal.throwIfAborted()
+    const restore = async (signal: AbortSignal): Promise<void> => {
       const next = await this.connect(remote.target.deviceId, signal)
       try {
-        signal.throwIfAborted()
-        this.selectRemoteTarget(next)
-        this.connected = next
-        this.connection.clearConnectionProgress(next.progressRunId)
-        this.recoveryGeneration += 1
+        await this.restoreSelectedWorkspace(next, workspaceSelection, signal)
       } catch (error) {
+        if (this.connected === next) {
+          this.connected = undefined
+          this.gatewaySwitch.disconnectRemote()
+        }
         await next.client.close().catch(() => undefined)
         throw error
       }
-    }, error)
+    }
+    this.reconnect.start(restore, error)
   }
+}
+
+function workspaceRestoreError(remote: ConnectedRemote, error: unknown, backend: string, signal: AbortSignal): Error {
+  if (signal.aborted) return signal.reason instanceof Error ? signal.reason
+    : new ClientModeError('CANCELLED', 'Remote workspace recovery was cancelled.')
+  if (!remote.client.getStats().connected) {
+    return error instanceof Error ? error : new ClientModeError('TRANSPORT_CLOSED', 'Remote connection lost during workspace recovery.', true)
+  }
+  if (error && typeof error === 'object' && 'code' in error && error.code === 'WORKSPACE_NOT_FOUND') {
+    return new ClientModeError('WORKSPACE_NOT_FOUND', `The selected ${backend} workspace could not be restored.`)
+  }
+  return error instanceof Error ? error : new ClientModeError('INTERNAL_ERROR', `The selected ${backend} workspace could not be restored.`, true)
 }
 
 export { probeRemoteHostFeatures, remoteHostFeatures } from './client-capabilities.js'

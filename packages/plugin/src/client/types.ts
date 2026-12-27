@@ -1,4 +1,5 @@
 import type { LocaleKey } from '../client-locale.js'
+import type { RecoveryState } from '../client-reconnect.js'
 import type { RemoteFileContentProvider } from '../remote-file-content-provider.js'
 
 export interface ControlResult<T = unknown> {
@@ -28,6 +29,7 @@ export interface RemoteStatus {
   lan?: { enabled: boolean; bindAddress: string; port: number; hosts: Array<{ id: string; name: string; host: string; port: number }> }
   connected?: boolean
   recoveryGeneration?: number
+  recovery?: RecoveryState
   connectedTargetDeviceId?: string
   uploadSelection?: string
   transport?: 'LAN' | 'P2P' | 'TURN' | 'Relay' | 'Disconnected'

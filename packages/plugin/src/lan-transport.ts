@@ -85,7 +85,7 @@ export async function fetchLanHost(host: { host: string; port: number }, timeout
   const abort = new AbortController()
   const cancel = () => abort.abort(signal?.reason)
   signal?.addEventListener('abort', cancel, { once: true })
-  const timer = setTimeout(() => abort.abort(), timeoutMs)
+  const timer = setTimeout(() => abort.abort(lanError('CONNECTION_TIMEOUT')), timeoutMs)
   try {
     signal?.throwIfAborted()
     const response = await fetch(lanUrl(host.host, host.port, '/lan/v1/host'), { signal: abort.signal, redirect: 'error' })
@@ -110,6 +110,11 @@ export async function fetchLanHost(host: { host: string; port: number }, timeout
     const facts = lanHostFactsSchema.safeParse(json)
     if (!facts.success) throw lanError('INVALID_MESSAGE')
     return facts.data
+  } catch (error) {
+    // Body readers may reject with a generic AbortError even with a custom reason.
+    signal?.throwIfAborted()
+    abort.signal.throwIfAborted()
+    throw error
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', cancel) }
 }
 export function lanError(code: string): Error & { code: string } {

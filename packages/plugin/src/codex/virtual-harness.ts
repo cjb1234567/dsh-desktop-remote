@@ -165,7 +165,7 @@ export class CodexVirtualHarness implements RemoteTypertGatewayTarget {
   async selectWorkspace(workspaceId: string, signal?: AbortSignal): Promise<CodexVirtualWorkspaceView> {
     const catalog = await loadCatalog(this.client, signal)
     const workspace = catalog.workspaces.find(item => item.workspaceId === workspaceId)
-    if (workspace === undefined) throw new Error('The selected CodeX workspace is no longer available.')
+    if (workspace === undefined) throw Object.assign(new Error('The selected CodeX workspace is no longer available.'), { code: 'WORKSPACE_NOT_FOUND' })
     this.selectedWorkspaceId = workspace.workspaceId
     this.catalog = catalog
     return workspace

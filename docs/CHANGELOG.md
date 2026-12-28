@@ -2,6 +2,12 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.8 — 2026-12-28
+
+- 正式版：修复网络断开后，LAN 心跳超时或 Host 探测超时会使自动重连停止的问题。增加重试状态提示、手动立即重试和脱敏诊断记录；重连后恢复原先选择的 Harness、CodeX 或 ACP 工作区，不重放断线前的用户操作。
+- 放宽 DSH 兼容声明：`engines.dsh` 与 `@deepseek-ai/dsh-*` peer range 改为 `>=0.3.0-rc.4`，不再将兼容版本限制在 `0.3.x`；运行时版本判断改为按下界向前兼容，后续兼容的 DSH 版本继续使用 Session V3 及现代命令、工作区和终端协议。
+- Stable release: fix LAN reconnects stopping after heartbeat or Host-discovery timeouts. Add visible retry state, a manual retry action and redacted recovery diagnostics; reconnect restores the selected Harness, CodeX or ACP workspace without replaying interrupted user actions. Widen `engines.dsh` and the `@deepseek-ai/dsh-*` peer ranges to `>=0.3.0-rc.4` with forward-compatible runtime checks, so later compatible DSH releases keep Session V3 and the modern command, workspace and terminal protocols.
+
 ## 0.3.8-beta.2 — 2026-12-28
 
 > 测试版 / Beta prerelease：npm `beta` tag。需要 DSH `>=0.3.0-rc.4`。测试版不会改动 `latest` 稳定版；客户端与 Host 请安装相同版本。

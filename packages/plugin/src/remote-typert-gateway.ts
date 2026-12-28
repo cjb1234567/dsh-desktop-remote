@@ -9,6 +9,7 @@ import {
   type HarnessRemoteStreamClosedData,
 } from '@dsh-remote/protocol'
 import { uuidV7 } from './ids.js'
+import { harnessVersionAtLeast } from './harness-version.js'
 import {
   normalizeAssistantMessageStreamValue,
   normalizeLegacySessionGatewayValue,
@@ -392,10 +393,7 @@ function hasErrorCode(error: unknown, code: string): boolean {
 }
 
 function isLegacyRemoteHost(version: string | undefined): boolean {
-  if (version === undefined) return false
-  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version.trim())
-  if (match === null) return false
-  return Number(match[1]) === 0 && Number(match[2]) === 1 && Number(match[3]) < 7
+  return harnessVersionAtLeast(version, [0, 1, 0]) && !harnessVersionAtLeast(version, [0, 1, 7])
 }
 
 function isWelcomeNoticeOperation(value: unknown): boolean {

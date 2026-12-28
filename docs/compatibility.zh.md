@@ -6,7 +6,7 @@ DSH Desktop Remote 通过官方 Typert Remote carrier 进入另一台电脑的�
 
 - 两台电脑在实际运行的 profile 中，通过 DSH 官方插件管理安装 `github:cjb1234567/dsh-desktop-remote`。
 - Host 必须提供官方 `typertGateway` 和受支持的 Remote carrier；本机须提供插件依赖的原生 connection 和 UI 模块。
-- 开发依赖使用 Harness `0.3.0-rc.4`、Cordis `4.2.1`。插件声明 `engines.dsh: ^0.3.0-rc.4` 以及一致的 `@deepseek-ai/dsh-*` peer range。DSH `0.2.x` 系列被有意排除：其客户端 Remote API 早于本版本。包版本满足范围**不等于**其中每个 runtime 均已验收。
+- 开发依赖使用 Harness `0.3.0-rc.4`、Cordis `4.2.1`。插件声明 `engines.dsh: >=0.3.0-rc.4` 以及同样不设上界的 `@deepseek-ai/dsh-*` peer range，版本门禁不再拒绝后续 DSH 版本。早于 `0.3.0-rc.4` 的版本（含 DSH `0.2.x` 系列）被有意排除：其客户端 Remote API 早于本版本。包版本满足范围**不等于**其中每个 runtime 均已验收，也不保证未来不兼容的 API 变更会自动适配。
 - 在认证加密通道内调用 `harness.transport.describe`，必须返回受支持的原生 Remote 格式。缺少能力发现、格式冲突或没有支持的 carrier 时，在进入工作区前拒绝。
 
 源码包含受支持的较早会话格式归一化、缺失字体字段显示默认值，以及终端双向流对仍被识别之旧路径的兼容。这些是限定的兼容路径，不是任意 Harness 版本的协议翻译，也不能仅凭版本名称承诺可用。DSH `0.3.0-rc.4` 提供 Session V4 记录；插件按原样传递当前记录，不向旧客户端降级。

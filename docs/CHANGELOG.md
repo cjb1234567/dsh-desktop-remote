@@ -2,6 +2,15 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.8-beta.2 — 2026-12-28
+
+> 测试版 / Beta prerelease：npm `beta` tag。需要 DSH `>=0.3.0-rc.4`。测试版不会改动 `latest` 稳定版；客户端与 Host 请安装相同版本。
+>
+> Beta prerelease on npm's `beta` tag. Requires DSH `>=0.3.0-rc.4`. It does not change the stable `latest` tag; install the same version on the Client and Host.
+
+- 放宽 DSH 兼容声明：`engines.dsh` 与 `@deepseek-ai/dsh-*` peer range 改为 `>=0.3.0-rc.4`，不再将兼容版本限制在 `0.3.x`；运行时版本判断改为按下界向前兼容，后续兼容的 DSH 版本继续使用 Session V3 及现代命令、工作区和终端协议。
+- Widen DSH compatibility declarations: `engines.dsh` and the `@deepseek-ai/dsh-*` peer ranges are now `>=0.3.0-rc.4` instead of being capped at `0.3.x`. Runtime version checks are forward-compatible lower bounds so later compatible DSH releases keep Session V3 and the modern command, workspace and terminal protocols.
+
 ## 0.3.7 — 2026-12-26
 
 - 正式版：修复远程对话中单独拖入图片时的上传失败。文件保存到远程工作区后，草稿会插入对应的 `@` 引用。

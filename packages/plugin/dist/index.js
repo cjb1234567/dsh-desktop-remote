@@ -113184,14 +113184,26 @@ function normalizeHarnessVersion(value) {
   if (version3.length === 0 || version3.length > 64 || /[\u0000-\u001f]/u.test(version3)) return void 0;
   return version3;
 }
-function harnessSessionGeneration(version3) {
-  if (version3 === void 0) return "legacy";
-  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version3.trim());
-  if (match === null) return "legacy";
+function parseHarnessVersion(value) {
+  const normalized = normalizeHarnessVersion(value);
+  if (normalized === void 0) return void 0;
+  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u.exec(normalized);
+  if (match === null) return void 0;
   const major = Number(match[1]);
   const minor = Number(match[2]);
   const patch = Number(match[3]);
-  return major === 0 && (minor === 1 && patch >= 5 || minor === 2 || minor === 3) ? "v3" : "legacy";
+  if (!Number.isSafeInteger(major) || !Number.isSafeInteger(minor) || !Number.isSafeInteger(patch)) return void 0;
+  return { major, minor, patch, ...match[4] === void 0 ? {} : { prerelease: match[4] } };
+}
+function harnessVersionAtLeast(version3, minimum) {
+  const parsed = parseHarnessVersion(version3);
+  if (parsed === void 0) return false;
+  if (parsed.major !== minimum[0]) return parsed.major > minimum[0];
+  if (parsed.minor !== minimum[1]) return parsed.minor > minimum[1];
+  return parsed.patch >= minimum[2];
+}
+function harnessSessionGeneration(version3) {
+  return harnessVersionAtLeast(version3, [0, 1, 5]) ? "v3" : "legacy";
 }
 async function readHarnessManifestVersion(manifestPath) {
   try {
@@ -113713,10 +113725,7 @@ function hasErrorCode(error123, code) {
   return error123 instanceof Error && "code" in error123 && error123.code === code;
 }
 function isLegacyRemoteHost(version3) {
-  if (version3 === void 0) return false;
-  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version3.trim());
-  if (match === null) return false;
-  return Number(match[1]) === 0 && Number(match[2]) === 1 && Number(match[3]) < 7;
+  return harnessVersionAtLeast(version3, [0, 1, 0]) && !harnessVersionAtLeast(version3, [0, 1, 7]);
 }
 function isWelcomeNoticeOperation(value) {
   return Array.isArray(value) && value.some((operation) => isRecord8(operation) && operation.op === "set" && Array.isArray(operation.path) && operation.path.length === 1 && operation.path[0] === WELCOME_NOTICE_FIELD && operation.value === WELCOME_NOTICE_VERSION);
@@ -113766,7 +113775,7 @@ function normalizeThemeNamespace(namespace) {
 }
 
 // src/version.ts
-var PLUGIN_VERSION = "0.3.8-beta.1";
+var PLUGIN_VERSION = "0.3.8-beta.2";
 
 // src/diagnostics.ts
 var DIAGNOSTIC_ENTRY_LIMIT = 2e3;
@@ -115456,12 +115465,11 @@ var input3 = external_exports2.discriminatedUnion("type", [
   external_exports2.object({ type: external_exports2.literal("resize"), sequence: external_exports2.number().int().positive().safe(), ...dimensions }).strict()
 ]);
 function usesDuplexTerminal(version3) {
-  const match = /^(?:dsh-)?v?0\.(\d+)\.(\d+)(?:-([^+]+))?(?:\+.*)?$/.exec(version3 ?? "");
-  if (!match) return false;
-  const minor = Number(match[1]), patch = Number(match[2]);
-  if (minor > 2 || minor === 2 && patch > 1) return true;
-  if (minor !== 2 || patch !== 1) return false;
-  return match[3] === void 0 || !match[3].startsWith("alpha.") || Number(match[3].slice(6)) >= 3;
+  const parsed = parseHarnessVersion(version3);
+  if (parsed === void 0) return false;
+  if (parsed.major > 0 || parsed.minor > 2 || parsed.minor === 2 && parsed.patch > 1) return true;
+  if (parsed.major !== 0 || parsed.minor !== 2 || parsed.patch !== 1) return false;
+  return parsed.prerelease === void 0 || !parsed.prerelease.startsWith("alpha.") || Number(parsed.prerelease.slice(6)) >= 3;
 }
 var Queue = class {
   constructor(maxBytes = 256 * 1024, maxItems = 64) {
@@ -128825,14 +128833,10 @@ function normalizeWorkspaceRequestPayload(endpoint, payload, harnessVersion) {
   return payload;
 }
 function isDshV02OrNewer(version3) {
-  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version3?.trim() ?? "");
-  if (match === null) return false;
-  return Number(match[1]) === 0 && Number(match[2]) >= 2;
+  return harnessVersionAtLeast(version3, [0, 2, 0]);
 }
 function requiresWorkspaceChangePath(version3) {
-  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version3?.trim() ?? "");
-  if (match === null) return false;
-  return Number(match[1]) === 0 && (Number(match[2]) === 1 && Number(match[3]) >= 7 || Number(match[2]) >= 2);
+  return harnessVersionAtLeast(version3, [0, 1, 7]);
 }
 async function dispatchCommandForHost(gateway, payload, signal, harnessVersion) {
   const parsed = commandExecutePayloadSchema.parse(payload);

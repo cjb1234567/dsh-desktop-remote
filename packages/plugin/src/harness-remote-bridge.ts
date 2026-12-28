@@ -24,7 +24,7 @@ import {
 } from '@dsh-remote/protocol'
 import { z } from 'zod'
 import { TerminalPolicy, TERMINAL_CALLS, TERMINAL_STREAMS } from './terminal-policy.js'
-import { harnessSessionGeneration } from './harness-version.js'
+import { harnessSessionGeneration, harnessVersionAtLeast } from './harness-version.js'
 import type { SafeLogger } from './logging.js'
 import { ensureHostWorkspaceDirectory, listRemoteDirectory } from './remote-directory-browser.js'
 import { RpcError } from './rpc-router.js'
@@ -614,16 +614,11 @@ function normalizeWorkspaceRequestPayload(endpoint: string, payload: unknown, ha
 }
 
 function isDshV02OrNewer(version: string | undefined): boolean {
-  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version?.trim() ?? '')
-  if (match === null) return false
-  return Number(match[1]) === 0 && Number(match[2]) >= 2
+  return harnessVersionAtLeast(version, [0, 2, 0])
 }
 
 function requiresWorkspaceChangePath(version: string | undefined): boolean {
-  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version?.trim() ?? '')
-  if (match === null) return false
-  return Number(match[1]) === 0
-    && ((Number(match[2]) === 1 && Number(match[3]) >= 7) || Number(match[2]) >= 2)
+  return harnessVersionAtLeast(version, [0, 1, 7])
 }
 
 async function dispatchCommandForHost(

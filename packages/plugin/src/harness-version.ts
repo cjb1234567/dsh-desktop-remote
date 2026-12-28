@@ -6,6 +6,13 @@ const HARNESS_PACKAGE_NAME = '@deepseek-ai/dsh'
 
 export type HarnessSessionGeneration = 'legacy' | 'v3'
 
+export interface ParsedHarnessVersion {
+  major: number
+  minor: number
+  patch: number
+  prerelease?: string
+}
+
 export function normalizeHarnessVersion(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
   const version = value.trim()
@@ -13,21 +20,42 @@ export function normalizeHarnessVersion(value: unknown): string | undefined {
   return version
 }
 
-/**
- * Select the Typert Session wire generation used by supported DSH builds.
- * Unknown builds stay on the established v0.1.2 profile; package peer ranges
- * prevent them from being presented as supported installations.
- */
-export function harnessSessionGeneration(version: string | undefined): HarnessSessionGeneration {
-  if (version === undefined) return 'legacy'
-  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-|$)/u.exec(version.trim())
-  if (match === null) return 'legacy'
+export function parseHarnessVersion(value: string | undefined): ParsedHarnessVersion | undefined {
+  const normalized = normalizeHarnessVersion(value)
+  if (normalized === undefined) return undefined
+  const match = /^(?:dsh-)?v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/u.exec(normalized)
+  if (match === null) return undefined
   const major = Number(match[1])
   const minor = Number(match[2])
   const patch = Number(match[3])
-  // 0.2.x and 0.3.x share the modern Typert Remote carrier generation. The
-  // on-disk Session format version is negotiated separately by the client.
-  return major === 0 && ((minor === 1 && patch >= 5) || minor === 2 || minor === 3) ? 'v3' : 'legacy'
+  if (!Number.isSafeInteger(major) || !Number.isSafeInteger(minor) || !Number.isSafeInteger(patch)) return undefined
+  return { major, minor, patch, ...(match[4] === undefined ? {} : { prerelease: match[4] }) }
+}
+
+/**
+ * Compare against the release line that introduced a Host behavior. Feature
+ * checks deliberately include that line's prereleases, and every later major
+ * version is newer than the 0.x line rather than outside the supported range.
+ */
+export function harnessVersionAtLeast(
+  version: string | undefined,
+  minimum: readonly [major: number, minor: number, patch: number],
+): boolean {
+  const parsed = parseHarnessVersion(version)
+  if (parsed === undefined) return false
+  if (parsed.major !== minimum[0]) return parsed.major > minimum[0]
+  if (parsed.minor !== minimum[1]) return parsed.minor > minimum[1]
+  return parsed.patch >= minimum[2]
+}
+
+/**
+ * Select the Typert Session wire generation used by DSH builds. Session V3
+ * arrived in 0.1.5 and later compatible releases inherit it; unknown or older
+ * builds stay on the established v0.1.2 profile. The manifest's engines.dsh
+ * range owns the minimum supported DSH release.
+ */
+export function harnessSessionGeneration(version: string | undefined): HarnessSessionGeneration {
+  return harnessVersionAtLeast(version, [0, 1, 5]) ? 'v3' : 'legacy'
 }
 
 /** Read a candidate manifest, ignoring every package that is not the Harness CLI. */

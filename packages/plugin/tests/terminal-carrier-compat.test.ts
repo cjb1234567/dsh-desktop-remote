@@ -34,6 +34,8 @@ describe('RC.1 terminal carrier compatibility', () => {
     await runScenarios([
       [undefined, false], ['0.2.0-rc.2', false], ['0.2.1-alpha.1', false], ['0.2.1-alpha.2', false],
       ['0.2.1-alpha.3', true], ['dsh-v0.2.1-rc.1', true], ['0.2.1', true], ['0.2.2-rc.1', true],
+      ['0.3.0-rc.4', true], ['0.4.0-rc.1', true], ['dsh-v1.0.0-alpha.1', true], ['1.0.0', true],
+      ['not-a-version', false],
     ].map(([version, expected]) => ({ name: String(version), run: () => expect(usesDuplexTerminal(version as string | undefined)).toBe(expected) })))
   })
 

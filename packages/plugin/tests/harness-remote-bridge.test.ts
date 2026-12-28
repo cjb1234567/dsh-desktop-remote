@@ -338,7 +338,8 @@ describe('HarnessRemoteBridge', () => {
   })
 
   it('selects command attachment fields for modern Host versions', async () => {
-    const rows = ['0.1.5-rc.1', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1', '0.2.2-rc.1'] as const
+    const rows = ['0.1.5-rc.1', '0.2.0-rc.1', '0.2.0-rc.2', '0.2.1-alpha.1', '0.2.2-rc.1',
+      '0.3.0-rc.4', '0.4.0-rc.1', '0.4.0', 'dsh-v1.0.0-alpha.1', '1.0.0'] as const
     await runScenarios(
       rows.map((row, index) => {
         const version = row
@@ -374,6 +375,32 @@ describe('HarnessRemoteBridge', () => {
               expect.any(AbortSignal),
             )
             expect(dispatch).toHaveBeenCalledOnce()
+          },
+        }
+      }),
+    )
+  })
+
+  it('drops the removed initializeDefault naming request on current and newer Hosts', async () => {
+    const rows = ['0.1.7-rc.1', '0.2.0-rc.1', '0.3.0-rc.4', '0.4.0-rc.1', '0.4.0', '1.0.0'] as const
+    await runScenarios(
+      rows.map((row, index) => {
+        const version = row
+        return {
+          name: scenarioName('normalizes the initializeDefault request for a %s Host', row, index),
+          run: async () => {
+            const dispatch = vi.fn(async () => ({ ok: true as const }))
+            const bridge = new HarnessRemoteBridge(gateway({ dispatch }), vi.fn(async () => undefined), undefined, version)
+
+            await bridge.call({
+              endpoint: 'workspace/initializeDefault',
+              payload: { args: { request: { name: 'project' } } },
+            })
+            expect(dispatch).toHaveBeenCalledWith(
+              'workspace/initializeDefault',
+              version === '0.1.7-rc.1' ? { args: { request: { name: 'project' } } } : { args: {} },
+              expect.any(AbortSignal),
+            )
           },
         }
       }),
@@ -433,7 +460,7 @@ describe('HarnessRemoteBridge', () => {
   })
 
   it('adds the workspace root to legacy file-change subscriptions on compatible Hosts', async () => {
-    const rows = ['0.1.7-rc.1', '0.2.0-rc.1'] as const
+    const rows = ['0.1.7-rc.1', '0.2.0-rc.1', '0.3.0-rc.4', '0.4.0-rc.1', '1.0.0'] as const
     await runScenarios(
       rows.map((row, index) => {
         const version = row
@@ -494,7 +521,7 @@ describe('HarnessRemoteBridge', () => {
   })
 
   it('nests readBytes ranges for modern Host versions', async () => {
-    const rows = ['0.1.7-rc.1', '0.2.0-rc.1'] as const
+    const rows = ['0.1.7-rc.1', '0.2.0-rc.1', '0.3.0-rc.4', '0.4.0-rc.1', '1.0.0'] as const
     await runScenarios(
       rows.map((row, index) => {
         const version = row

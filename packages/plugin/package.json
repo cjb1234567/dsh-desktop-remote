@@ -1,6 +1,6 @@
 {
   "name": "dsh-desktop-remote",
-  "version": "0.3.8-beta.1",
+  "version": "0.3.8-beta.2",
   "description": "Enter the complete native remote DeepSeek Harness UI and workspace environment over an encrypted direct LAN connection.",
   "keywords": [
     "deepseek",
@@ -90,16 +90,16 @@
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.2.1",
-    "@deepseek-ai/dsh-api-gateway": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-connection": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-locale": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-ui-settings": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-ui-sidebar": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-settings": "^0.3.0-rc.4",
+    "@deepseek-ai/dsh-api-gateway": ">=0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-connection": ">=0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-settings": ">=0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-sidebar": ">=0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.3.0-rc.4",
+    "@deepseek-ai/dsh-settings": ">=0.3.0-rc.4",
     "react": "^19.3.1",
-    "@deepseek-ai/dsh-client-ui-settings-general": "^0.3.0-rc.4",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "^0.3.0-rc.4"
+    "@deepseek-ai/dsh-client-ui-settings-general": ">=0.3.0-rc.4",
+    "@deepseek-ai/dsh-client-ui-plugin-manager": ">=0.3.0-rc.4"
   },
   "peerDependenciesMeta": {
     "@deepseek-ai/dsh-client-connection": {
@@ -154,6 +154,6 @@
     "@deepseek-ai/dsh-client-ui-plugin-manager": "0.3.0-rc.4"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.4"
+    "dsh": ">=0.3.0-rc.4"
   }
 }

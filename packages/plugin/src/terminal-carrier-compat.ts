@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { LocalTypertGateway, RemoteTypertGatewayTarget, TypertRpcResult } from './typert-gateway-contract.js'
 import { RpcError } from './safe-error.js'
 import { uuidV7 } from './ids.js'
+import { parseHarnessVersion } from './harness-version.js'
 
 const identity = z.string().regex(/^[A-Za-z0-9_:-]{1,256}$/)
 const attachmentArgs = z.object({ agentId: identity, id: identity, attachmentId: identity }).strict()
@@ -12,14 +13,13 @@ const input = z.discriminatedUnion('type', [
 ])
 type Input = z.infer<typeof input>
 
-/** Fixed terminal API changed in 0.2.1-alpha.3; other streams remain read-only. */
+/** Fixed terminal API changed in 0.2.1-alpha.3; later compatible releases keep that duplex contract. */
 export function usesDuplexTerminal(version: string | undefined): boolean {
-  const match = /^(?:dsh-)?v?0\.(\d+)\.(\d+)(?:-([^+]+))?(?:\+.*)?$/.exec(version ?? '')
-  if (!match) return false
-  const minor = Number(match[1]), patch = Number(match[2])
-  if (minor > 2 || (minor === 2 && patch > 1)) return true
-  if (minor !== 2 || patch !== 1) return false
-  return match[3] === undefined || !match[3].startsWith('alpha.') || Number(match[3].slice(6)) >= 3
+  const parsed = parseHarnessVersion(version)
+  if (parsed === undefined) return false
+  if (parsed.major > 0 || parsed.minor > 2 || (parsed.minor === 2 && parsed.patch > 1)) return true
+  if (parsed.major !== 0 || parsed.minor !== 2 || parsed.patch !== 1) return false
+  return parsed.prerelease === undefined || !parsed.prerelease.startsWith('alpha.') || Number(parsed.prerelease.slice(6)) >= 3
 }
 
 /** Bounded single-consumer queue. Closing discards inputs, never replays them. */

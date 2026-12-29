@@ -1293,6 +1293,12 @@
     }
     return references;
   }
+  function remotePickedFiles(remote, target) {
+    if (!remote || target === null || typeof target != "object") return;
+    let input = target;
+    if (!(input.tagName !== "INPUT" || input.type !== "file" || input.disabled === !0))
+      return input.files === null || input.files === void 0 ? [] : Array.from(input.files);
+  }
   function insert(actions, refs, span) {
     return actions.insertText(`${span.end ? " " : ""}${refs} `, { ...span, start: span.end });
   }
@@ -1308,11 +1314,9 @@
           authority = next.uploadSelection;
           let interrupted = running.current || pendingSelection.current;
           running.current?.abort(), running.current = void 0, pendingSelection.current = void 0, setBusyDrop(!1), interrupted && setNotice({ text: t("dropChanged") });
-        }), onDrop = (event) => {
-          let status = statusFeed.getSnapshot(), transfer = event.dataTransfer;
-          if (!remote || !transfer?.files.length || event.defaultPrevented || transfer.types.includes("application/x-dsh-file") || doc.querySelector('[role="dialog"][aria-modal="true"]') || event.target?.closest?.("[data-conversation-content]") !== container || container.closest("[inert], [hidden]")) return;
-          let files = Array.from(transfer.files), directory = Array.from(transfer.items).some((item) => item.kind === "file" && item.webkitGetAsEntry?.()?.isDirectory);
-          if (event.preventDefault(), event.stopImmediatePropagation(), doc.defaultView?.dispatchEvent(new Event("dragend")), running.current || pendingSelection.current) {
+        }), startUpload = (files, directory) => {
+          let status = statusFeed.getSnapshot();
+          if (running.current || pendingSelection.current) {
             setBusyDrop(!0);
             return;
           }
@@ -1363,9 +1367,19 @@
             let pending = refs.join(" ");
             pending && (!enabled.current || !insert(inputActions, pending, span)) ? (pendingSelection.current = selection, setNotice({ text: `${failure} ${t("dropInsertLater")}`, pending, selection })) : setNotice(failure ? { text: failure } : void 0);
           })();
+        }, onDrop = (event) => {
+          let transfer = event.dataTransfer;
+          if (!remote || !transfer?.files.length || event.defaultPrevented || transfer.types.includes("application/x-dsh-file") || doc.querySelector('[role="dialog"][aria-modal="true"]') || event.target?.closest?.("[data-conversation-content]") !== container || container.closest("[inert], [hidden]")) return;
+          let files = Array.from(transfer.files), directory = Array.from(transfer.items).some((item) => item.kind === "file" && item.webkitGetAsEntry?.()?.isDirectory);
+          event.preventDefault(), event.stopImmediatePropagation(), doc.defaultView?.dispatchEvent(new Event("dragend")), startUpload(files, directory);
+        }, onChange = (event) => {
+          let files = remotePickedFiles(remote, event.target);
+          if (files === void 0 || files.length === 0) return;
+          let target = event.target;
+          !container.contains(target) || container.closest("[inert], [hidden]") || doc.querySelector('[role="dialog"][aria-modal="true"]') || (event.stopImmediatePropagation(), target.value = "", startUpload(files, !1));
         };
-        return doc.addEventListener("drop", onDrop, !0), () => {
-          unsubscribe(), doc.removeEventListener("drop", onDrop, !0), running.current?.abort(), running.current = void 0;
+        return doc.addEventListener("drop", onDrop, !0), doc.addEventListener("change", onChange, !0), () => {
+          unsubscribe(), doc.removeEventListener("drop", onDrop, !0), doc.removeEventListener("change", onChange, !0), running.current?.abort(), running.current = void 0;
         };
       }, [sessionId, inputActions, statusFeed, control]);
       let h = React.createElement, dismiss = () => {
@@ -2396,7 +2410,7 @@
   }
 
   // src/version.ts
-  var PLUGIN_VERSION = "0.3.8";
+  var PLUGIN_VERSION = "0.3.9-beta.1";
 
   // src/client/icons.ts
   var deepSeekWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAACVBMVEUAAADy8vXx8fUsA3vyAAAAAXRSTlMAQObYZgAAAOxJREFUWMPtlsEOwyAMQxP+/6OnTZMGxHGcot3wDYgfhkJbs6urprzveGtu9d1NgEdto8w93GuA7zPS2RFg7ynsCOAokbtAmLr2YaeKgJ6fxpT8jCAC0qSqPyNoO5DXdvyouj4ClFAdYaDxK09uiBDCIYBf6CxLesnR0uF2pG+JmhCqrUb0AOvjjoQaYDTCEAAgMg5grhAeAQIB+/M15IcKlnUIp4CkTCd0AKb4zVsRSJVGYEVzT0agK107IMGMEurvromEpaX4wzk/IKw378kq4LafED6Oowxfk7AP2q8W16EdM3p29Eyvrv6vF0WIBfBziKyCAAAAAElFTkSuQmCC", gptWorkspaceIcon = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAAclBMVEX////v7+++wMf////s7O3k5OTExcrX2Ny6vMTv8PPW19yXmqRqboJmaHd3eoaqrLPs7fGMjpfb3eKlpq1eYXOxs7pWWWd+gY5HSVdRVGVub3k+QU74+Pg4OkcvMT1ISlUoKjUiIy4fICueoKkaGyUSFB21Bp+qAAAAAXRSTlMAQObYZgAABChJREFUWMPtl916qjoQhlsdEwIECEgMYCBxx/u/xT1DrFUL1LO1DtY8LSLJvPnmB4gfH//sr7TPDfvdebf/xXZbkE/4zZ0MVhGHd9zJDsv+7F3//Z69tT5wljAu3tXw+TIlzXKJlhflYmJ+5uF5WpWhb54X+C/zZCmT2wJA4dJZwus0UYjIGqWyMhVbEp4yKNRRqlv0opW5PJLJ4rFJXvP4JKDRMqturBZjkMVJFYjR6iHQDQDI4+k2k51wZbWrqwp4mR/1CVYATyko9TFGxBUqL5IvMbXSWt0T8bkGgFLqgqZBI/Uxbx5UAxLaNcCNLBpttM7wbCc1pmJOpWAsDtey68UaQMyrFgb9uxLPjqg3+nGluyKN0XUdWw0BJ0NvTFFqgzpr9J+Dh4w0Ga1qkqBNswagxdRgFPAbgHRQG5jumGWyMxrTIaRRa4AzFs0YrNMXgI4MJWnsKYFhGNMnIh/mBOPsV8CZBFjN9w8ArowxnZzDr5IcvxTaKpxJCVsoI3SWysz1UM4AqQdzlCgho1IKrK+x1mKFzisANtgEU8E7GwHDgOqxe4w9tnM166wbaA2xBMBLrTWcAGYGdCiYVUJUrMCF+7l6gklrW1RwPi8ByjuActANqhKzVWoYrFGcCFzbDgNaBrTWpncFQMcI2DfWoAiDqRCiHcYM/ZdCEKkZqfR8spj4F0CiJjv2gHL6URNoCQDaYacL6O1oFDO2eQDUFP7AKdCRdC4CRDZaNifbjA41l/uYb/SZMAFNTBGzY7sG4J2jTsJgToOzIzXF3HZqBpSOAGduXbkGEKV1OqVGqRJpRxtvwbSw5IqAiUJItwBCOT9R32FCGo3nCkAN3t0UTBRC6zDONcBeOee9pr4T+ASbnDOdc5OmtREwEEB5w8Wqgt4bOV5c7Lt9iiK8zdP/IsBbutUGX4gNwEVCqd3FUt/xYnRWt7BvPBYQjwjAGXa3ASguHVAZ/WXKlA3eZDX1wRegFsr7E2wAlB9xFbx/7MV70kFT8aqNgLL3F8nFBmA3hrn/IJHjKJOK2oj1WI4Z4FzwN/81AOhgYD6v2xbIvaZIurLC9AfvB1WLTYAoXejF1xeBL5cpBIyEbmxkZymIXwDQh1BAfOrhI1lfwtgz8tozF5T4ttf3+32AyxC6klwAgw/YVTHpoK82xYt3wLP/Bw4AAI4D7/01TLKXBj9NEz2wEuGiKpoy68S/FwCLMQAZ3gXhihaCa25vQo6RyToOz9PE6wYjJgGi1YnqZX8qMIK+TDlnargGzSv4NvFjlwXf/nfLLMrAB4O/Xl3BH0d+RIASFgDA8IYMIXgr2+cBsbDdPSwAAHjSZFmb3txETCKIxc0uWwI8rxsLJcTiVndNwyMgKljbbNN2/zcEAja2+4RgIDYN2Bu/WtAOaEodnu2dnzz/7I/Y/w/LaEcX/MdfAAAAAElFTkSuQmCC";

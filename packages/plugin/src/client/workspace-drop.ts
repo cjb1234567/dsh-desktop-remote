@@ -104,6 +104,17 @@ export async function uploadDroppedFiles(files: readonly File[], sessionId: stri
   return references
 }
 
+/**
+ * Files chosen in a native composer file picker, or undefined when the event
+ * is not an enabled file input or this composer is not in Remote mode.
+ */
+export function remotePickedFiles(remote: boolean, target: EventTarget | null): File[] | undefined {
+  if (!remote || target === null || typeof target !== 'object') return undefined
+  const input = target as { tagName?: unknown; type?: unknown; disabled?: unknown; files?: ArrayLike<File> | null }
+  if (input.tagName !== 'INPUT' || input.type !== 'file' || input.disabled === true) return undefined
+  return input.files === null || input.files === undefined ? [] : Array.from(input.files)
+}
+
 type Notice = { text: string; percent?: number; saving?: boolean; pending?: string; selection?: string }
 
 function insert(actions: DropProps['inputActions'], refs: string, span: Span): boolean {
@@ -146,21 +157,10 @@ export function createWorkspaceDrop(React: ClientReact) {
         setBusyDrop(false)
         if (interrupted) setNotice({ text: t('dropChanged') })
       })
-      const onDrop = (event: DragEvent): void => {
+      // Upload one picked or dropped batch into the selected Remote session's
+      // workspace and insert the returned workspace-relative references.
+      const startUpload = (files: readonly File[], directory: boolean): void => {
         const status = statusFeed.getSnapshot()
-        const transfer = event.dataTransfer
-        if (!remote || !transfer?.files.length || event.defaultPrevented
-          || transfer.types.includes('application/x-dsh-file') || doc.querySelector('[role="dialog"][aria-modal="true"]')) return
-        const target = (event.target as Element | null)?.closest?.('[data-conversation-content]')
-        if (target !== container || container.closest('[inert], [hidden]')) return
-        const files = Array.from(transfer.files)
-        const directory = Array.from(transfer.items).some(item => item.kind === 'file' && item.webkitGetAsEntry?.()?.isDirectory)
-        event.preventDefault()
-        event.stopImmediatePropagation()
-        // All user-owned files, including pure and mixed image drops, go to the
-        // selected Remote session workspace. Native attachment upload targets
-        // the local Host unless the selected Host explicitly owns the carrier.
-        doc.defaultView?.dispatchEvent(new Event('dragend'))
         if (running.current || pendingSelection.current) { setBusyDrop(true); return }
         setBusyDrop(false)
         const selection = status?.uploadSelection
@@ -205,10 +205,42 @@ export function createWorkspaceDrop(React: ClientReact) {
           } else setNotice(failure ? { text: failure } : undefined)
         })()
       }
+      const onDrop = (event: DragEvent): void => {
+        const transfer = event.dataTransfer
+        if (!remote || !transfer?.files.length || event.defaultPrevented
+          || transfer.types.includes('application/x-dsh-file') || doc.querySelector('[role="dialog"][aria-modal="true"]')) return
+        const target = (event.target as Element | null)?.closest?.('[data-conversation-content]')
+        if (target !== container || container.closest('[inert], [hidden]')) return
+        const files = Array.from(transfer.files)
+        const directory = Array.from(transfer.items).some(item => item.kind === 'file' && item.webkitGetAsEntry?.()?.isDirectory)
+        event.preventDefault()
+        event.stopImmediatePropagation()
+        // All user-owned files, including pure and mixed image drops, go to the
+        // selected Remote session workspace. Native attachment upload targets
+        // the local Host unless the selected Host explicitly owns the carrier.
+        doc.defaultView?.dispatchEvent(new Event('dragend'))
+        startUpload(files, directory)
+      }
+      const onChange = (event: Event): void => {
+        const files = remotePickedFiles(remote, event.target)
+        if (files === undefined || files.length === 0) return
+        const target = event.target as Node
+        if (!container.contains(target) || container.closest('[inert], [hidden]')
+          || doc.querySelector('[role="dialog"][aria-modal="true"]')) return
+        // "+ → File" opens the native picker. Desktop resolves the picked local
+        // path through __DSH_HOST_PATHS__, which the Remote Host cannot read and
+        // which skips uploading. Keep that local-path branch out of the event
+        // and send the picked bytes through the Remote workspace uploader.
+        event.stopImmediatePropagation()
+        ;(target as HTMLInputElement).value = ''
+        startUpload(files, false)
+      }
       doc.addEventListener('drop', onDrop, true)
+      doc.addEventListener('change', onChange, true)
       return () => {
         unsubscribe()
         doc.removeEventListener('drop', onDrop, true)
+        doc.removeEventListener('change', onChange, true)
         running.current?.abort()
         running.current = undefined
       }

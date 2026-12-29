@@ -2,6 +2,15 @@
 
 > **Current scope / 当前范围（2026-12-10）：本插件重新接入 CodeX 与 ACP Agent 工作区（Cursor、Claude、Antigravity、Pi、OpenCode），同时保留原生 Harness 与 LAN 边界。早期「仅原生 Harness」记录仅用于追溯。CodeX/ACP agent workspaces are available again; earlier native-Harness-only entries are historical.**
 
+## 0.3.9-beta.1 — 2026-12-29
+
+> 测试版 / Beta prerelease：npm `beta` tag。需要 DSH `>=0.3.0-rc.4`。测试版不会改动 `latest` 稳定版；客户端与 Host 请安装相同版本。
+>
+> Beta prerelease on npm's `beta` tag. Requires DSH `>=0.3.0-rc.4`. It does not change the stable `latest` tag; install the same version on the Client and Host.
+
+- 修复远程工作区中点击输入框「+ → 文件」选择文件后仍插入本机路径引用的问题。远程模式下，所选文件会分块上传到当前远程会话工作区，保存确认后插入工作区 `@` 引用；本地模式保持原有行为。
+- Fix the Remote workspace file picker still inserting a local path reference from the composer's "+ → File" action. In Remote mode, picked files now upload in chunks to the active Remote session workspace and a workspace `@` reference is inserted after the save is confirmed. Local behavior is unchanged.
+
 ## 0.3.8 — 2026-12-28
 
 - 正式版：修复网络断开后，LAN 心跳超时或 Host 探测超时会使自动重连停止的问题。增加重试状态提示、手动立即重试和脱敏诊断记录；重连后恢复原先选择的 Harness、CodeX 或 ACP 工作区，不重放断线前的用户操作。

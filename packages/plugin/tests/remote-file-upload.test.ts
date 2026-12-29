@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { uploadRemoteFile } from '../src/remote-file-upload.js'
-import { uploadDroppedFile, uploadDroppedFiles } from '../src/client/workspace-drop.js'
+import { remotePickedFiles, uploadDroppedFile, uploadDroppedFiles } from '../src/client/workspace-drop.js'
 import { WORKSPACE_UPLOAD_CHUNK_BYTES } from '../src/workspace-transfer-limits.js'
 import { WorkspaceUploadHost } from '../src/workspace-upload.js'
 import { RemoteSessionTools } from '../src/remote-session-tools.js'
@@ -64,6 +64,18 @@ it('uploads pure and mixed image drops through the remote workspace transfer', a
   await expect(uploadDroppedFiles([pureImage], 'remote-session', 'selected-host', control,
     () => {}, () => {}, () => {})).resolves.toEqual(['@./photo.png'])
   expect(uploaded).toEqual(['photo.png'])
+})
+
+it('routes only enabled native file-picker selections in Remote mode through the remote uploader', () => {
+  const file = new File(['x'], 'notes.txt')
+  const input = { tagName: 'INPUT', type: 'file', files: [file] }
+  const target = (value: object): EventTarget => value as unknown as EventTarget
+  expect(remotePickedFiles(true, target(input))).toEqual([file])
+  expect(remotePickedFiles(false, target(input))).toBeUndefined()
+  expect(remotePickedFiles(true, target({ ...input, disabled: true }))).toBeUndefined()
+  expect(remotePickedFiles(true, target({ ...input, type: 'text' }))).toBeUndefined()
+  expect(remotePickedFiles(true, target({ ...input, files: [] }))).toEqual([])
+  expect(remotePickedFiles(true, null)).toBeUndefined()
 })
 
 it('prepares one slice ahead but never sends it after a rejected acknowledgement', async () => {

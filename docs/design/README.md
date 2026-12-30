@@ -12,6 +12,7 @@ DSH Desktop Remote 在电脑之间提供完整原生远程 DSH UI 与 Host 工�
 | [插件产品设计](<plugin/product-design.md>) | Host 与本机 Remote 用户路径 |
 | [插件功能设计](<plugin/functional-design.md>) | 装配、LAN、业务桥、工具与恢复 |
 | [共享基础](<shared-foundation.md>) | 身份、加密、协议与共享模块 |
+| [可选账号中继技术方案（草案）](<network-relay.md>) | 控制面 WSS 与 WebRTC/TURN 数据面分离；登录、设备授权、国内网络验收与实施阶段 |
 
 使用方式见[根 README](<../../README.md>)和[插件集成](<../plugin-integration.md>)，安全与兼容见[网络](<../network.md>)、[加密](<../end-to-end-encryption.md>)及[兼容说明](<../compatibility.zh.md>)，线协议见[协议文档](<../protocol.md>)。
 
@@ -29,4 +30,4 @@ DSH Desktop Remote 在电脑之间提供完整原生远程 DSH UI 与 Host 工�
 
 discovery 与 WebSocket upgrade 不携带凭据，共享 token 在 Noise 握手内提交。连接 URL 可携带 Host 身份指纹，导入后先核对再连接；手动输入或不带指纹的旧链接仍属 TOFU。只应在可信网络使用，并带外核对指纹；不宣称首次配对在不可信网络抵御主动中间人。
 
-本文档描述当前源码，不以历史记录或包版本范围代替实际两台电脑、真实平台及长期运行验收。
+除标注为草案的文档外，本文档描述当前源码。草案描述拟议能力，实现前不代表当前行为；所有设计都不以历史记录或包版本范围代替实际两台电脑、真实平台及长期运行验收。

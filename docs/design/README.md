@@ -12,7 +12,7 @@ DSH Desktop Remote 在电脑之间提供完整原生远程 DSH UI 与 Host 工�
 | [插件产品设计](<plugin/product-design.md>) | Host 与本机 Remote 用户路径 |
 | [插件功能设计](<plugin/functional-design.md>) | 装配、LAN、业务桥、工具与恢复 |
 | [共享基础](<shared-foundation.md>) | 身份、加密、协议与共享模块 |
-| [可选账号中继技术方案（草案）](<network-relay.md>) | 控制面 WSS 与 WebRTC/TURN 数据面分离；登录、设备授权、国内网络验收与实施阶段 |
+| [可选账号中继技术方案（草案）](<network-relay.md>) | 控制面 WSS 与 WebRTC/TURN 数据面分离；大厂联合登录、设备授权、国内网络验收与实施阶段 |
 
 使用方式见[根 README](<../../README.md>)和[插件集成](<../plugin-integration.md>)，安全与兼容见[网络](<../network.md>)、[加密](<../end-to-end-encryption.md>)及[兼容说明](<../compatibility.zh.md>)，线协议见[协议文档](<../protocol.md>)。
 

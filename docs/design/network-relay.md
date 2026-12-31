@@ -2,7 +2,7 @@
 
 > 状态：方案评审稿，尚未实现。  
 > 分支：`feat/network-relay`  
-> 日期：2026-12-30
+> 日期：2026-12-31（初稿 2026-12-30）
 
 ## 1. 摘要
 
@@ -11,6 +11,7 @@
 核心决策：
 
 - **控制面与数据面彻底分离。** 控制面使用 WSS，只承载登录态、设备在线列表、连接意图、会话授权、SDP/ICE 信令和短期 TURN 凭据；RPC、终端、事件和文件一律不经过控制 WSS。
+- **账号只能通过大厂联合登录创建。** 不提供中继自有的邮箱注册、邮箱密码登录或邮箱验证码流程；浏览器通过受支持的 OAuth/OIDC 提供方完成认证，插件自身只通过设备授权码取得设备凭据。首版默认提供方为 GitHub。
 - **数据面使用 WebRTC ICE + DTLS + SCTP DataChannel。** Host 和客户端优先 IPv4/IPv6 直连；打洞失败后由独立的 TURN 服务回落，TURN 支持 UDP、TCP 和 TURN over TLS 443。
 - **不沿用旧 Relay 协议和旧中继服务端。** 不使用 `/ws/v1/connect`、`connect.*`/`relay` 控制帧、旧 Server API、`HostServerConnection` 或旧 `RelayTransport`。业务层继续复用现有 Noise IK、`SecureMessageCodec` 和 `RemoteMessage`，但外层传输换成 WebRTC DataChannel。
 - **首版以连通率优先、面向中国运营商网络。** 控制面、TURN 节点选址和多路径回落是方案的一部分，而不是部署附注。
@@ -46,7 +47,7 @@
 ```text
 ┌──────────────────────── Host 电脑 ────────────────────────┐
 │ Host DSH 插件                                              │
-│  ├─ 账号会话 + Host 设备凭据                               │
+│  ├─ Host 设备凭据（浏览器联合登录并授权后签发）              │
 │  ├─ 账号中继 Host 运行时：连接控制面 WSS，作为 WebRTC answerer │
 │  ├─ Noise IK + SecureMessageCodec 业务桥                   │
 │  └─ 现有 ConnectionController / RPC / 原生工作区            │
@@ -67,7 +68,7 @@
                 │                          └──────────────────────────┘
 ┌───────────────┴───────────────────────────────────────────┐
 │ 客户端 DSH 插件                                             │
-│  ├─ 账号会话 + Client 设备凭据                              │
+│  ├─ Client 设备凭据（浏览器联合登录并授权后签发）            │
 │  ├─ 账号 Host 列表、连接选择                                │
 │  ├─ WebRTC offerer + 多路候选                                │
 │  └─ 现有 ClientModeRuntime / 原生工作区 UI                   │
@@ -78,7 +79,7 @@
 
 | 组件 | 职责 | 明确不负责 |
 | --- | --- | --- |
-| 中继控制面 `relay-control` | 账号登录/注册、设备登记、设备凭据、在线状态、连接授权、WSS 信令转发、短期 TURN 凭据签发、速率限制 | 转发业务 RPC/文件/终端数据；解密 Noise；保存工作区内容 |
+| 中继控制面 `relay-control` | 大厂联合登录接入、浏览器设备授权、设备登记与凭据、在线状态、连接授权、WSS 信令转发、短期 TURN 凭据签发、速率限制 | 转发业务 RPC/文件/终端数据；解密 Noise；保存工作区内容；保存中继自有账号密码 |
 | Host 账号中继运行时 | 持有 Host 设备凭据，连接控制面，登记 Host，接收连接请求，创建 WebRTC answer，完成 Noise，向现有 Host 业务层提供已认证通道 | 监听公网端口；作为 TURN 服务；替控制面决定账号成员 |
 | Client 账号中继运行时 | 持有 Client 设备凭据，获取 Host 在线列表，发起连接请求，创建 WebRTC offer，完成 Noise，向现有客户端运行时提供传输 | 读取控制面上的工作区数据；绕过 Host 权限 |
 | TURN 数据中继 | 为无法直连的 WebRTC ICE 提供 relay 候选，转发加密的 DTLS/SCTP 数据 | 终止 Noise；解析业务协议；充当控制面 |
@@ -95,20 +96,19 @@
 
 ## 4. 账号、设备与身份
 
-### 4.1 账号模型
+### 4.1 账号模型：仅大厂联合登录
 
-- 中继账号由中继服务自己维护，**不是 DSH 账号**，也不假设 DSH 提供统一 OAuth 身份。
-- 首版身份方式为邮箱 + 密码，支持部署级注册策略：
-  - `open`：开放注册；
-  - `invite`：邀请码注册（公共实例建议默认值）；
-  - `closed`：只允许管理员预创建账号。
-- 账号会话使用不透明 token：访问 token 默认 15 分钟，刷新 token 默认 30 天并在每次刷新时轮换。token 只在服务端保存哈希；密码使用 Argon2id（或部署环境确认的等价强哈希）。
-- 账号接口抽象为 `AccountProvider`，后续可增加 OIDC/OAuth，不改变设备、在线列表和数据面协议。
-- 首版不要求在插件配置里保存密码；登录请求经 HTTPS 提交，登录成功后只持久化 token。
+- 中继账号由中继服务自己维护，**不是 DSH 账号**。系统不提供中继自有的邮箱 + 密码注册/登录、邮箱验证码或密码找回流程；账号只在用户通过受支持的大厂 OAuth 2.0 / OIDC 提供方完成认证并确认设备授权时创建或绑定。
+- 首版默认提供方为 **GitHub OAuth 2.0**（GitHub 属于 Microsoft；目标用户是开发者，接入成本和权限申请成本低）。控制面用 `AccountProvider` 隔离提供方实现，后续可接入 Microsoft、Apple 等 OIDC 提供方。Google 不作为中国大陆默认入口（可达性不稳定）；微信开放平台登录需要企业主体和开放平台审核等条件，不作为首版必需项。
+- 账号唯一键是 `(issuer, subject)`，不是邮箱。提供方返回的已验证邮箱只作为账号联系信息和风控信号，不能用于登录，也不能用于按邮箱自动合并或关联账号；多提供方绑定必须由已登录用户在浏览器中显式操作。
+- 首版 GitHub 应用使用最小 scope（`read:user user:email`），只读取提供方账号标识、登录名和已验证主邮箱；提供方 access token 只在登录回调期间用于读取资料，不长期保存。若无法取得提供方标记为 verified 的邮箱，则拒绝建立账号。
+- 浏览器联合登录使用 Authorization Code + PKCE；提供方 client secret 只保存在控制面；回调地址精确白名单；`state` 和 PKCE 校验一次性有效；浏览器账号会话使用 `HttpOnly`、`Secure`、`SameSite` cookie；设备审批和账号管理动作需要 CSRF 防护。
+- 控制面不得信任插件传入的邮箱、用户名或显示名来建立账号；这些字段只能来自提供方查询结果。中继自有账号不能通过设置页、CLI 或直接调用 API 绕过联合登录创建。
+- 联合登录解决“身份由大厂认证”，不等于对资源滥用免疫。控制面和公共实例还必须实施：提供方账号准入策略（可选最低账号年龄，例如 GitHub `created_at`；可选邀请码或预批准名单）、每账号设备数和并发连接配额、登录和设备码轮询限速、连接/流量配额、撤销与封禁能力。具体阈值是部署配置，不改变本方案的 OAuth-only 模型。
 
 ### 4.2 设备登记
 
-每个 DSH 运行时在登录账号后，用自己的设备身份向控制面登记一个设备条目：
+每个 DSH 运行时在浏览器完成联合登录并由账号批准本设备后，用自己的设备身份向控制面登记一个设备条目：
 
 | 字段 | 说明 |
 | --- | --- |
@@ -122,8 +122,8 @@
 规则：
 
 - 一台电脑同时运行 Host 和 Client 运行时时，分别登记为 Host 设备条目和 Client 设备条目（对应当前插件已经分开的两个本地身份目录）。客户端在线列表只显示 Host 条目。
-- 新设备必须由已登录账号登记；同一 `deviceId` 再次登记时若公钥一致，只允许更新名称/版本并重发设备凭据；若公钥不同，返回 `DEVICE_IDENTITY_CONFLICT`，必须先由账号显式撤销旧设备再登记，防止设备 ID 被冒用。
-- 设备凭据与账号会话分离：WSS 只接受设备访问 token，设备只能以登记时的 `deviceId` 和 `role` 上线；REST 设备管理使用账号访问 token。
+- 新设备必须由已通过联合登录的账号在浏览器中明确批准后登记；同一 `deviceId` 再次登记时若公钥一致，只允许更新名称/版本并重发设备凭据；若公钥不同，返回 `DEVICE_IDENTITY_CONFLICT`，必须先由账号显式撤销旧设备再登记，防止设备 ID 被冒用。
+- 设备凭据与浏览器账号会话分离：WSS 只接受设备访问 token，设备只能以登记时的 `deviceId` 和 `role` 上线；账号级设备管理只在浏览器会话中完成。插件不持有、不保存账号级访问 token。
 - 撤销设备会立即使其设备 token 失效并关闭其控制 WSS；控制面向同账号对端发送撤销事件，要求关闭与它关联的进行中数据会话（best effort）。Host 本地已 pin 的设备拒绝规则仍然是最终依据。
 
 ### 4.3 身份绑定与授权模型
@@ -141,8 +141,8 @@
 
 凭据保存：
 
-- 账号刷新 token 和设备刷新 token 保存在插件 identity 目录下独立的私密文件（POSIX 0600；Windows 使用当前用户目录 ACL），不写入 `cordis.patch.yml`、诊断导出或日志。
-- 每次刷新使用串行锁并原子替换文件；刷新 token 轮换失败时清除本地设备凭据并要求重新登录。
+- 浏览器账号会话只存在于浏览器 cookie；插件 identity 目录下独立的私密文件（POSIX 0600；Windows 使用当前用户目录 ACL）只保存设备刷新 token 等设备凭据，不写入 `cordis.patch.yml`、诊断导出或日志。
+- 每次刷新使用串行锁并原子替换文件；设备刷新 token 轮换失败时清除本地设备凭据并要求用户在浏览器重新完成联合登录与设备授权。
 - 设备 token 只用于控制面，不发送给 TURN；TURN 只接收短时 TURN REST 凭据。
 - LAN token、LAN URL 和指纹与账号中继凭据完全隔离。
 
@@ -158,19 +158,31 @@
 - WSS 的 token 不放在 URL/query/header 中形成可记录凭据；连接建立后 5 秒内发送首帧 `auth`。
 - 控制面帧一律为小体积 JSON；单帧上限 64 KiB，SDP 上限 64 KiB，单个 ICE candidate 上限 8 KiB。
 
-首版 API：
+插件 API（只负责设备授权和凭据，不提供邮箱注册/登录）：
 
 | 方法与路径 | 用途 | 鉴权 |
 | --- | --- | --- |
-| `POST /relay/api/v1/auth/register` | 按部署策略注册账号 | 无/邀请码 |
-| `POST /relay/api/v1/auth/login` | 邮箱密码登录，返回账号 token 对 | 无 |
-| `POST /relay/api/v1/auth/token/refresh` | 轮换账号 token 对 | 账号 refresh token |
-| `POST /relay/api/v1/devices/register` | 登记或确认当前设备，返回设备 token 对 | 账号 access token |
-| `POST /relay/api/v1/devices/token/refresh` | 轮换设备 token 对 | 设备 refresh token |
-| `DELETE /relay/api/v1/devices/{deviceId}` | 撤销设备并关闭其控制连接 | 账号 access token |
-| `POST /relay/api/v1/auth/logout` | 撤销当前账号会话 | 账号 access token |
+| `POST /relay/api/v1/auth/device/start` | 开始设备授权；携带提供方 ID、设备元数据和可选邀请码；返回 `deviceCode`、`userCode`、浏览器 `verificationUri`、有效期和轮询间隔 | 无 |
+| `POST /relay/api/v1/auth/device/poll` | 查询授权状态；`pending`/`approved`/`denied`/`expired`；批准时返回账号摘要和设备 token 对 | `deviceCode` |
+| `POST /relay/api/v1/auth/device/token/refresh` | 轮换设备 token 对 | 设备 refresh token |
+| `POST /relay/api/v1/auth/device/logout` | 撤销当前设备并关闭其控制连接 | 设备 access token |
 
-账号会话访问 token 仅用于设备管理/账号接口；设备访问 token 仅用于控制 WSS 和会话内 WSS 操作。设备 token 过期时服务端用 WSS close code `4002` 关闭连接，客户端刷新后重连，不把过期 token 继续用于信令。
+浏览器侧入口（由控制面渲染，使用浏览器账号会话，不属于插件 REST API）：
+
+| 方法与路径 | 用途 |
+| --- | --- |
+| `GET /relay/auth/{provider}/start`、`GET /relay/auth/{provider}/callback` | 跳转到联合登录提供方并完成 OAuth 2.0 Authorization Code + PKCE 回调 |
+| `GET/POST /relay/device` | 联合登录后确认 `userCode`，展示设备名称/角色并批准或拒绝本次设备授权 |
+| `GET /relay/account/devices`、`DELETE /relay/api/v1/account/devices/{deviceId}` | 浏览器账号会话下的设备列表与撤销；需要 CSRF 防护 |
+
+设备授权流程：
+
+1. 插件在本地生成/加载设备身份，调用 `device/start`；控制面生成高熵 `deviceCode`（只返回给插件，服务端只存哈希）和供用户核对的短 `userCode`，有效期默认 10 分钟、单次使用。
+2. 插件打开 `verificationUri` 并显示 `userCode`。用户在浏览器中通过配置的联合登录提供方完成认证；首次登录时按 OAuth-only 模型建立账号，不出现邮箱注册表单。
+3. 浏览器页面展示设备名称、角色和申请账号，要求用户明确批准。批准时控制面校验 `deviceId` 与 `identityPublicKey` 的冲突规则，登记设备并把授权绑定到该 `deviceCode`。
+4. 插件按 `interval` 轮询 `device/poll`；批准后一次性取得设备访问/刷新 token。`deviceCode` 过期、被拒绝或被替换后不可复用。
+
+插件不提交或保存账号密码、邮箱验证码和账号级 token；账号级 token 不离开浏览器会话。设备访问 token 只用于控制 WSS 和会话内 WSS 操作。设备 token 过期时服务端用 WSS close code `4002` 关闭连接，客户端刷新后重连，不把过期 token 继续用于信令。
 
 ### 5.2 在线列表
 
@@ -406,7 +418,9 @@ idle → signaling → gathering → ice_checking → dtls_sctp → data_channel
 | --- | --- | --- |
 | 被动网络监听 | 控制面 TLS；WebRTC DTLS；DataChannel 内 Noise；TURN 也只见密文 | 流量时序、IP、端口和规模仍可见 |
 | 控制面伪造信令/替换设备公钥 | Client 使用账号目录中 Host 公钥；Host 使用登记 Client 公钥；Noise IK 双向证明；设备身份变化默认拒绝 | 控制面可新登记恶意同账号设备；用 `approve-new`/本地 pin 收紧 |
-| 账号被盗/ token 被盗 | 短时 access token + 轮换 refresh token；设备 token 绑定 deviceId/role；设备可撤销；登录限速；生产可加 MFA/OIDC | 在 token 有效期内或撤销生效前，攻击者可访问同账号设备 |
+| 账号被盗/ token 被盗 | 账号身份由大厂联合登录提供方认证（提供方侧可启用 MFA）；控制面不保存中继账号密码；设备 token 绑定 deviceId/role，短时 access + 轮换 refresh，可撤销；登录和设备码轮询限速 | 提供方账号被共享、盗用或设备 refresh token 泄漏时，撤销前可访问同账号设备；OAuth 不能阻止小号滥用 |
+| 设备授权码钓鱼/误批准 | 浏览器审批页展示设备名称与角色；`userCode` 高熵、短 TTL、单次使用；轮询限速；插件只打开配置的官方 `verificationUri`；可加最低提供方账号年龄、邀请码或预批准名单 | 用户仍可能误批准攻击者发起的设备；页面必须明确警示并提供设备撤销 |
+| 联合登录提供方 token 泄漏 | 只在登录回调期间用提供方 access token 读取资料，不长期保存；Authorization Code + PKCE、一次性 state、精确 redirect URI；client secret 仅存于控制面 | 回调处理或异常日志若脱敏不严仍可能短暂泄漏，需要禁止记录 provider token |
 | 跨账号访问 | 服务端按账号过滤设备列表和会话；非成员按 `DEVICE_NOT_FOUND` 拒绝；Host 再次校验 Noise 对端公钥 | 控制面 bug 可造成越权，需专项测试 |
 | 中间人 TURN/控制面 | Noise 绑定端点身份；Host 本地 pin；TURN 只做数据面转发，不参与密钥协商 | 控制面仍是发现/成员关系信任源，见上 |
 | 重放/乱序/篡改信令 | `sessionId` 随机且一次性；会话状态机校验方向和阶段；SDP/candidate 大小限制；candidate 只对当前会话有效 | 控制面自身可用性仍可被 DoS |
@@ -419,7 +433,7 @@ idle → signaling → gathering → ice_checking → dtls_sctp → data_channel
 
 - 控制面日志只记录缩短的设备标识、会话 ID、错误码、阶段和统计；禁止记录完整 token、SDP 全文、ICE candidate 地址列表、TURN 密码、Noise secret、业务载荷、Prompt、文件内容。
 - TURN 日志记录分配时间、账号/会话标识、源/目的地址、字节数和错误；不记录 DTLS/Noise 载荷。日志保存期限由部署配置并在隐私说明中披露。
-- 诊断导出不包含账号 token、设备 refresh token、TURN 凭据、SDP 全文和文件内容；只包含状态码、连接模式、匿名化的设备 ID 和时间。
+- 诊断导出不包含账号级 token、设备 refresh token、TURN 凭据、SDP 全文和文件内容；只包含状态码、连接模式、匿名化的设备 ID 和时间。
 - 控制面需要保存账号、设备公钥、设备名称和在线/会话元数据；不保存工作区数据。若官方提供公共实例，应在上线前发布独立隐私说明和账号注销/数据删除流程。
 
 ## 8. 部署、配置与运维
@@ -434,7 +448,7 @@ turn-b.example.com         → coturn 节点 B（另一地域/运营商，备用
 ```
 
 - 控制面和 TURN 使用不同主机名和不同故障域；控制面故障不导致已有数据会话断开，TURN 故障不会拖垮控制面。
-- 控制面可以放在境外或境内；面向中国大陆用户时，长期主服务应至少具备境内可用节点以满足时延和可用性预期。若在中国大陆提供公开中继，域名接入、ICP 备案/相关许可、实名与日志留存、个人信息保护等合规事项必须在上线前评估；本方案不做法律结论。
+- 控制面可以放在境外或境内；面向中国大陆用户时，长期主服务应至少具备境内可用节点以满足时延和可用性预期。若在中国大陆提供公开中继，域名接入、ICP 备案/相关许可、实名与日志留存、个人信息保护等合规事项必须在上线前评估；第三方联合登录返回的用户标识、邮箱等资料的处理和保留也要写入隐私说明并遵守提供方条款；本方案不做法律结论。
 - TURN 节点需开放 UDP 3478、TCP 3478、UDP 443、TCP/TLS 443 和 relay 端口范围（coturn 可配置范围）；WSS 反向代理需支持 WebSocket Upgrade，超时大于心跳窗口。TURN 必须使用有效公网 TLS 证书，证书域名与 `turns:` URL 一致。
 - 控制面建议由反向代理终止 TLS 或直接 TLS；只信任已知代理的转发头。TURN 管理端口/CLI 不对公网开放。
 - 单节点控制面 + SQLite 足以做开发、自托管和小规模验证；公共实例上线前要完成数据库备份、secret 托管、登录限速、设备撤销审计和容量监控。
@@ -457,11 +471,11 @@ accountRelay:
 
 - `accountRelay.enabled` 默认 false；根 `enabled` 为 false 时仍整体禁用。
 - UI 增加独立的“账号中继”区域：
-  - Host：中继账号登录态、设备登记状态、是否允许同账号连接、接受策略、当前控制面/WSS 在线状态、连接数、退出登录。
-  - Client：登录账号后的在机 Host 列表（与 LAN 已保存地址分开显示）、连接按钮、连接阶段和失败原因、断开/退出。
-- 状态明确区分“已保存地址”“控制面已登录”“Host 在线”“WebRTC 已连接”和“Noise 已认证”，不能用其中一个替代另一个。
+  - Host：联合登录与设备授权状态（登录在浏览器完成）、是否允许同账号连接、接受策略、当前控制面 WSS 在线状态、连接数、设备注销。
+  - Client：通过浏览器联合登录并批准本设备后的在机 Host 列表（与 LAN 已保存地址分开显示）、连接按钮、连接阶段和失败原因、断开/注销。
+- 状态明确区分“已保存地址”“浏览器已完成联合登录并授权本设备”“控制面 WSS 在线”“Host 在线”“WebRTC 已连接”和“Noise 已认证”，不能用其中一个替代另一个。插件界面不提供中继账号密码输入框。
 - 已连接界面显示实际路径：`P2P`、`TURN · UDP`、`TURN · TCP` 或 `TURN · TLS`；错误给出可操作动作（重试、等待 Host 接受、检查网络/UDP 被拦截、退出后重新登录），不展示 token。
-- 启用账号中继必须显式操作。登录成功本身不会开启 Host 入站或修改 LAN listener；只有启用账号中继、Host 已登录且 `host.allowIncoming` 为 true 时，Host 才登记为可连接对象；Client 登录后也不会自动连接任何 Host。
+- 启用账号中继必须显式操作。浏览器授权本设备成功本身不会开启 Host 入站或修改 LAN listener；只有启用账号中继、Host 已获得设备凭据且 `host.allowIncoming` 为 true 时，Host 才登记为可连接对象；Client 完成授权后也不会自动连接任何 Host。
 
 ## 9. 代码落点与兼容性
 
@@ -470,7 +484,7 @@ accountRelay:
 | 位置 | 内容 |
 | --- | --- |
 | `packages/relay-protocol`（新包） | 控制 WSS 帧、REST DTO、错误码、版本、限额的 zod schema 和共享类型 |
-| `services/relay-control`（新服务） | 账号、设备、WSS 在线/信令、会话状态、TURN 凭据、SQLite 存储、登录限速 |
+| `services/relay-control`（新服务） | OAuth/OIDC 提供方接入、浏览器设备授权、设备与账号、WSS 在线/信令、会话状态、TURN 凭据、SQLite 存储、登录限速 |
 | `services/relay-control/deploy/turn`（或独立部署目录） | coturn 配置模板与容器/部署说明，不实现数据面业务 |
 | `packages/plugin/src/account-relay/`（新目录） | 设备凭据存储、控制面客户端、Host/Client 运行时、WebRTC 绑定适配、会话状态机 |
 | `packages/plugin/src/account-relay/webrtc/` | `node-datachannel`/libdatachannel 封装、ICE/TURN 配置、背压和统计 |
@@ -505,8 +519,8 @@ accountRelay:
 | 阶段 | 内容 | 通过门槛 |
 | --- | --- | --- |
 | P0 技术验证 | 用 `node-datachannel`/libdatachannel 和 Pion 候选分别验证本地 DataChannel、真实 coturn 的 UDP/TCP/TLS 443、IPv4/IPv6、TURN 凭据过期行为；两台真实电脑跨运营商测试 | 选定的数据面绑定在目标平台通过 TURN/TLS；确定是否需要独立 sidecar 或其他绑定；记录直连/回落/延迟/吞吐基线 |
-| P1 控制面 | 新 `relay-protocol`、账号/设备/凭据/在线列表/WSS 信令、SQLite、限速和测试 | 单节点可完成登录、登记、同账号发现、Host 接受、SDP/ICE 转发；跨账号和过期 token 全部拒绝 |
-| P2 插件连接 | Host/Client 账号中继运行时、WebRTC carrier、Noise 接入、设置 UI、凭据存储、错误状态 | 两个真实 Node 进程经直连和 TURN 两条路径进入现有工作区；LAN 回归全绿 |
+| P1 控制面 | 新 `relay-protocol`、联合登录提供方适配与设备授权流程、设备凭据/在线列表/WSS 信令、SQLite、限速和测试 | 单节点可用浏览器完成 GitHub 联合登录和设备批准、签发设备凭据、同账号发现、Host 接受、SDP/ICE 转发；跨账号和过期 token 全部拒绝 |
+| P2 插件连接 | Host/Client 账号中继运行时（浏览器设备授权入口）、WebRTC carrier、Noise 接入、设置 UI、凭据存储、错误状态 | 两个真实 Node 进程经直连和 TURN 两条路径进入现有工作区；LAN 回归全绿 |
 | P3 部署与中国网络验收 | 境内/近境 TURN 和控制器、监控、限额、设备撤销、`approve-new`、隐私/部署文档、跨运营商现场测试 | 第 10.2 节矩阵全部可连接或有明确的网络限制说明；无业务数据进入控制面；安全审查通过 |
 | P4 清理与优化 | 删除/隔离旧 Relay 协议与旧账号路径；按 profiling 决定是否拆多 DataChannel、增加地区选择或多节点控制面 | 代码与文档不再存在可误用的旧路径；后续优化以测量为依据 |
 
@@ -515,7 +529,8 @@ accountRelay:
 自动化测试：
 
 - 控制协议 schema：非法/超大/未知帧、错误方向、错误会话、重放、会话过期、Host 离线、Host 忙、跨账号。
-- 账号与设备：失效 token、refresh 轮换、设备撤销、公钥冲突、单设备连接替换；断言 token/凭据不进入日志或诊断。
+- 联合登录与设备授权：伪造/重放 state、缺少 PKCE、错误 redirect URI、提供方回调错误、未验证邮箱、拒绝设备、`deviceCode` 重用/猜测/过期、设备与授权码错配；多提供方不得按邮箱自动合并账号。
+- 账号与设备：失效 token、refresh 轮换、设备撤销、公钥冲突、单设备连接替换；最低提供方账号年龄/邀请码等准入策略；断言 token/凭据不进入日志或诊断。
 - 数据面：本地双 PeerConnection + Noise + 现有 RPC 示例；coturn 的 UDP、TCP、TLS 443 路径；仅中继模式；SDP/ICE 不被写入业务日志。
 - 安全：错误 Host/Client 公钥、Noise 失败、pin 变化、Noise 握手后业务帧篡改、背压超限；任何安全失败不重试。
 - 生命周期：控制 WSS 断开时活动数据连接继续；控制恢复只刷新在线列表；ICE restart；TURN 节点故障后新会话走备用；断线不重放业务 mutation。
@@ -550,7 +565,7 @@ P0 产出基线前，不在文档或发布说明中写“高连通率”“低�
 ## 12. 待确认决策
 
 1. **数据面绑定**：接受以 `node-datachannel`（libdatachannel）为基线并在 P0 以 TURN/TLS 结果决定是否切换为通过同门槛的独立 sidecar/其他绑定，还是从一开始就选定某个实现？
-2. **公共实例/自托管的注册策略**：开放注册、邀请制还是预创建账号？首版是否必须支持浏览器登录/OIDC，还是先由插件设置页完成账号登录？
+2. **联合登录提供方与准入策略**：首版只实现 GitHub OAuth，还是同时实现 Microsoft/Apple 等 OIDC 提供方？公共实例是否需要额外的最低提供方账号年龄、邀请码或预批准名单，还是默认允许所有提供方已验证账号？
 3. **Host 连接接受策略默认值**：默认 `same-account`（控制面为可信授权中心）还是默认 `approve-new`（首次连接需 Host 本地确认）？这影响便利性和对控制面的信任假设。
 4. **服务器与 TURN 布局**：首期是否有境内可用、具备多线/多地域覆盖的 TURN/控制节点？若没有，是否接受先以香港/新加坡节点验证功能，不把境外节点作为正式服务承诺？
 5. **仅中继模式与自动回落**：首版是否必须对用户开放 `relay-only` 选项，还是只给测试/排障用？是否继续坚持 LAN 不自动回落账号中继？
@@ -561,6 +576,7 @@ P0 产出基线前，不在文档或发布说明中写“高连通率”“低�
 - 仓库当前约束与业务边界：[共享基础](<shared-foundation.md>)、[网络连接](<../network.md>)、[协议](<../protocol.md>)。
 - WebRTC ICE/TURN：RFC 8445、RFC 8489、RFC 8656；TURN over TLS 与严格网络回落实践：<https://webrtc.wiki/articles/turn-over-tls/>。
 - coturn TURN REST 凭据与过期 allocation 行为讨论：<https://github.com/coturn/coturn/issues/1204>、<https://github.com/coturn/coturn/issues/774>。
+- 联合登录：GitHub OAuth Web 应用流程：<https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps>；GitHub 用户邮箱（verified）：<https://docs.github.com/en/rest/users/emails>；OIDC Core：<https://openid.net/specs/openid-connect-core-1_0.html>。
 - libdatachannel 与 node-datachannel：<https://github.com/paullouisageneau/libdatachannel>、<https://github.com/murat-dogan/node-datachannel>；TURN over TLS 的 libdatachannel 示例：<https://github.com/metered-ca/libdatachannel-turn-tls>。
 - Pion 的 TURN/TLS 客户端能力仍需单独验证：<https://github.com/pion/turn/issues/396>。
 - Iroh NAT/Relay 与中国场景备选分析：<https://docs.iroh.computer/concepts/nat-traversal>、<https://docs.iroh.computer/concepts/relays>、<https://docs.iroh.computer/configuring-networks>。
